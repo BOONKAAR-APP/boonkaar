@@ -25,6 +25,8 @@ interface AppOptions {
   shopify?: Shopify;
   /** Left out until stock sync is switched on. */
   webhook?: WebhookOptions;
+  /** How adding each approved listing went, by product code. Filled in while the app runs. */
+  listings?: ReadonlyMap<string, string>;
 }
 
 export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstance {
@@ -46,8 +48,11 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   let lastCheck: { at: number; result: Promise<string> } | undefined;
   app.get("/status", async (request) => {
     const { shopify } = options;
-    const stockSync = options.webhook ? "on" : "off";
-    if (!shopify) return { shopify: "not_set_up", stockSync };
+    const rest = {
+      stockSync: options.webhook ? "on" : "off",
+      listings: Object.fromEntries(options.listings ?? []),
+    };
+    if (!shopify) return { shopify: "not_set_up", ...rest };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(
         ({ missingScopes }) => {
@@ -62,7 +67,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       );
       lastCheck = { at: Date.now(), result };
     }
-    return { shopify: await lastCheck.result, stockSync };
+    return { shopify: await lastCheck.result, ...rest };
   });
 
   if (options.webhook) registerShopifyWebhook(app, pool, options.webhook);

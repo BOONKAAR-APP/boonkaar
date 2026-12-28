@@ -1,0 +1,19 @@
+{
+  "code": "BK-001",
+  "title": "Red and Black Sambalpuri Cotton Kurti Set with Pants and Dupatta",
+  "handle": "red-black-sambalpuri-cotton-kurti-set-bk-001",
+  "descriptionHtml": "<p>A ready-to-wear three-piece set in red and black cotton. The red kurti has patterned Sambalpuri stripes, small white flower motifs, and black pointed trim at the neck and sleeves. It comes with plain black pants and a black dupatta with a patterned red border.</p><ul><li><strong>In the set:</strong> kurti, pants and dupatta</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> red and black</li><li><strong>Sleeves:</strong> three-quarter length</li></ul>",
+  "productType": "Kurti Set",
+  "tags": ["Sambalpuri", "Kurti Set", "Cotton", "Red", "Black"],
+  "price": 1499,
+  "sizes": [
+    { "size": "40", "pieces": 3 },
+    { "size": "42", "pieces": 2 },
+    { "size": "44", "pieces": 4 },
+    { "size": "46", "pieces": 1 }
+  ],
+  "photos": [
+    { "file": "1-full-set.jpg", "alt": "Red kurti with black pants and a black and red dupatta, full view" },
+    { "file": "2-upper-half.jpg", "alt": "Red kurti with patterned stripes and black neck trim, upper half" }
+  ]
+}

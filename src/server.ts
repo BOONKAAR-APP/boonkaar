@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { createPool } from "./db.js";
+import { addAsDraft, readListings } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
 import { startWorker } from "./worker.js";
@@ -12,9 +13,11 @@ const syncOn = process.env.STOCK_SYNC === "on";
 if (syncOn && !shopify) throw new Error("STOCK_SYNC is on, but the Shopify keys are missing");
 
 const worker = syncOn && shopify ? startWorker(pool, shopify) : undefined;
+const listings = new Map<string, string>();
 const app = buildApp(pool, {
   logger: true,
   shopify,
+  listings,
   webhook: worker && settings && {
     secret: settings.clientSecret,
     store: settings.store,
@@ -41,5 +44,25 @@ if (worker && shopify) {
       () => app.log.info("Shopify order alerts are set up"),
       (error: unknown) => app.log.error(error, "Shopify order alerts could not be set up"),
     );
+  }
+}
+
+// A listing is saved in this folder only after the owner has approved it.
+if (shopify) {
+  try {
+    for (const entry of await readListings("listings")) {
+      const { code } = entry.listing;
+      listings.set(code, "adding");
+      try {
+        const problems = await addAsDraft(pool, shopify, entry);
+        if (problems.length) app.log.error({ code, problems }, "The draft in Shopify is not right");
+        listings.set(code, problems.length ? "needs_checking" : "hidden_draft_checked");
+      } catch (error) {
+        app.log.error(error, `Listing ${code} could not be added`);
+        listings.set(code, "failed");
+      }
+    }
+  } catch (error) {
+    app.log.error(error, "The listings could not be read");
   }
 }

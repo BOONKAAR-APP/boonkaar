@@ -52,6 +52,24 @@ export function shopifySettings(env = process.env): ShopifySettings | undefined 
   return { store, clientId, clientSecret };
 }
 
+export interface Draft {
+  handle: string;
+  title: string;
+  descriptionHtml: string;
+  productType: string;
+  tags: string[];
+  price: number;
+  photos: { source: string; alt: string }[];
+  variants: { sku: string; size: string; available: number }[];
+}
+
+export interface SavedProduct {
+  status: string;
+  variants: { sku: string; price: string; pieces: number; tracked: boolean }[];
+  /** Shopify's state for each photo: READY once it can be shown. */
+  photos: string[];
+}
+
 export class Shopify {
   readonly #settings: ShopifySettings;
   readonly #fetch: typeof fetch;
@@ -142,6 +160,120 @@ export class Shopify {
       after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
     } while (after);
     return counts;
+  }
+
+  /** Uploads a JPEG and returns the address Shopify uses to attach it to a product. */
+  async uploadPhoto(filename: string, photo: Buffer): Promise<string> {
+    const { result } = await this.query<{
+      result: {
+        stagedTargets: { url: string; resourceUrl: string; parameters: { name: string; value: string }[] }[];
+        userErrors: { message: string }[];
+      };
+    }>(
+      `mutation Upload($input: [StagedUploadInput!]!) {
+         result: stagedUploadsCreate(input: $input) {
+           stagedTargets { url resourceUrl parameters { name value } }
+           userErrors { field message }
+         }
+       }`,
+      { input: [{ filename, mimeType: "image/jpeg", httpMethod: "POST", resource: "IMAGE" }] },
+    );
+    throwUserErrors(result.userErrors);
+    const target = result.stagedTargets[0]!;
+    const form = new FormData();
+    for (const { name, value } of target.parameters) form.append(name, value);
+    // The storage service ignores any field that comes after the file.
+    form.append("file", new Blob([new Uint8Array(photo)], { type: "image/jpeg" }), filename);
+    const response = await this.#fetch(target.url, {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(TIMEOUT_MS * 4),
+    });
+    if (!response.ok) throw new ShopifyError(`Photo upload failed with HTTP ${response.status}`);
+    return target.resourceUrl;
+  }
+
+  /** Saves a product that customers cannot see. Returns each size's inventory item by SKU. */
+  async saveDraft(draft: Draft): Promise<Map<string, string>> {
+    const locationId = await this.#mainLocation();
+    const { result } = await this.query<{
+      result: {
+        product: { variants: { nodes: { sku: string; inventoryItem: { id: string } }[] } } | null;
+        userErrors: { message: string }[];
+      };
+    }>(
+      `mutation SaveDraft($identifier: ProductSetIdentifiers, $input: ProductSetInput!) {
+         result: productSet(identifier: $identifier, input: $input, synchronous: true) {
+           product { variants(first: 100) { nodes { sku inventoryItem { id } } } }
+           userErrors { field message }
+         }
+       }`,
+      {
+        // Saving again under the same handle updates the product instead of adding a second one.
+        identifier: { handle: draft.handle },
+        input: {
+          handle: draft.handle,
+          title: draft.title,
+          descriptionHtml: draft.descriptionHtml,
+          productType: draft.productType,
+          vendor: "Boonkaar",
+          tags: draft.tags,
+          status: "DRAFT",
+          files: draft.photos.map(({ source, alt }) => ({
+            originalSource: source,
+            alt,
+            contentType: "IMAGE",
+          })),
+          productOptions: [
+            { name: "Size", position: 1, values: draft.variants.map(({ size }) => ({ name: size })) },
+          ],
+          variants: draft.variants.map(({ sku, size, available }) => ({
+            optionValues: [{ optionName: "Size", name: size }],
+            sku,
+            price: String(draft.price),
+            inventoryPolicy: "DENY",
+            inventoryItem: { tracked: true },
+            inventoryQuantities: [{ locationId, name: "available", quantity: available }],
+          })),
+        },
+      },
+    );
+    throwUserErrors(result.userErrors);
+    if (!result.product) throw new ShopifyError("Shopify did not return the saved product");
+    return new Map(result.product.variants.nodes.map((v) => [v.sku, v.inventoryItem.id]));
+  }
+
+  async readProduct(handle: string): Promise<SavedProduct | undefined> {
+    const { product } = await this.query<{
+      product: {
+        status: string;
+        variants: {
+          nodes: { sku: string; price: string; inventoryQuantity: number; inventoryItem: { tracked: boolean } }[];
+        };
+        media: { nodes: { status: string }[] };
+      } | null;
+    }>(
+      `query Saved($identifier: ProductIdentifierInput!) {
+         product: productByIdentifier(identifier: $identifier) {
+           status
+           variants(first: 100) { nodes { sku price inventoryQuantity inventoryItem { tracked } } }
+           media(first: 50) { nodes { status } }
+         }
+       }`,
+      { identifier: { handle } },
+    );
+    return product
+      ? {
+          status: product.status,
+          variants: product.variants.nodes.map((v) => ({
+            sku: v.sku,
+            price: v.price,
+            pieces: v.inventoryQuantity,
+            tracked: v.inventoryItem.tracked,
+          })),
+          photos: product.media.nodes.map((m) => m.status),
+        }
+      : undefined;
   }
 
   /** Asks Shopify to send order and refund alerts to `address`, unless it already does. */
