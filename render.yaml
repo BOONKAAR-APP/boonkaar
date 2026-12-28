@@ -1,14 +1,14 @@
-# Tells Render what to create. Both items are paid plans, so this is used
-# only after Arjun approves the cost.
+# Tells Render what to create. Both items use free plans while we build and test.
+# Free limits: the app sleeps when idle, and the database expires after 30 days
+# with no backups. Move both to paid plans before storing real shop data.
 services:
   - type: web
     name: boonkaar-app
     runtime: node
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run migrate
-    startCommand: npm start
+    startCommand: npm run migrate && npm start
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
@@ -18,7 +18,7 @@ services:
 
 databases:
   - name: boonkaar-db
-    plan: 0.1c-256mb
+    plan: free
     region: singapore
     postgresMajorVersion: "18"
     ipAllowList: []
