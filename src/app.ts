@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
 
 const SHOPIFY_CHECK_EVERY_MS = 60_000;
@@ -22,6 +23,8 @@ interface AppOptions {
   logger?: boolean;
   /** Left out until the store's keys have been added. */
   shopify?: Shopify;
+  /** Left out until stock sync is switched on. */
+  webhook?: WebhookOptions;
 }
 
 export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstance {
@@ -43,7 +46,8 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   let lastCheck: { at: number; result: Promise<string> } | undefined;
   app.get("/status", async (request) => {
     const { shopify } = options;
-    if (!shopify) return { shopify: "not_set_up" };
+    const stockSync = options.webhook ? "on" : "off";
+    if (!shopify) return { shopify: "not_set_up", stockSync };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(
         ({ missingScopes }) => {
@@ -58,8 +62,10 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       );
       lastCheck = { at: Date.now(), result };
     }
-    return { shopify: await lastCheck.result };
+    return { shopify: await lastCheck.result, stockSync };
   });
+
+  if (options.webhook) registerShopifyWebhook(app, pool, options.webhook);
 
   return app;
 }

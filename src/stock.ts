@@ -11,6 +11,9 @@ const DIRECTION = {
   damaged: -1,
 } as const;
 
+/** Shopify has already changed its own count for these, so they are not sent back to it. */
+const ALREADY_IN_SHOPIFY: readonly string[] = ["online_sale", "online_cancel"];
+
 export type StockEvent =
   | { source: keyof typeof DIRECTION; sku: string; quantity: number; reference: string }
   /** An approved count correction. `change` may be positive or negative. */
@@ -103,7 +106,9 @@ export async function undoMovement(
     );
     const original = rows[0];
     if (!original) return { status: "unknown_movement" };
-    if (original.source === "undo") return { status: "cannot_undo" };
+    if (original.source === "undo" || ALREADY_IN_SHOPIFY.includes(original.source)) {
+      return { status: "cannot_undo" };
+    }
 
     const level = await lockLevel(client, original.sku);
     if (!level) return { status: "unknown_sku", sku: original.sku };
@@ -117,6 +122,21 @@ export async function undoMovement(
     }
     return apply(client, level, original.sku, -original.change, "undo", reference, movementId);
   });
+}
+
+/** Queues a stock change for Shopify. Does nothing for a size that is not listed there. */
+export async function queueForShopify(
+  client: pg.Pool | pg.PoolClient,
+  sku: string,
+  change: number,
+  reference: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO shopify_pushes (reference, variant_id, change)
+     SELECT $1, id, $2 FROM variants WHERE sku = $3 AND shopify_inventory_item_id IS NOT NULL
+     ON CONFLICT (reference) DO NOTHING`,
+    [reference, change, sku],
+  );
 }
 
 interface Level {
@@ -158,5 +178,9 @@ async function apply(
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
     [level.variantId, source, reference, level.available, change, current, undoesId],
   );
-  return { status: "applied", movement: toMovement(sku, rows[0]!) };
+  const movement = toMovement(sku, rows[0]!);
+  if (!ALREADY_IN_SHOPIFY.includes(source)) {
+    await queueForShopify(client, sku, change, `movement:${movement.id}`);
+  }
+  return { status: "applied", movement };
 }

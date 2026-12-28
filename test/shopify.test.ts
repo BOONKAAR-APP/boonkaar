@@ -98,22 +98,18 @@ test("settings are ignored until complete, and a full address is refused", () =>
 test("the status address reports each state and does not call Shopify every time", async () => {
   const pool = {} as pg.Pool;
   const status = async (shopify?: Shopify) =>
-    (await buildApp(pool, { shopify }).inject("/status")).json();
-  assert.deepEqual(await status(), { shopify: "not_set_up" });
-  assert.deepEqual(await status(fakeShopify(() => json({}, 500)).shopify), { shopify: "failed" });
-  assert.deepEqual(await status(fakeShopify(() => shop([])).shopify), {
-    shopify: "permissions_missing",
-  });
+    (await buildApp(pool, { shopify }).inject("/status")).json().shopify;
+  assert.deepEqual(await status(), "not_set_up");
+  assert.deepEqual(await status(fakeShopify(() => json({}, 500)).shopify), "failed");
+  assert.deepEqual(await status(fakeShopify(() => shop([])).shopify), "permissions_missing");
   const notInstalled = (async () =>
     new Response("app_not_installed", { status: 400 })) as unknown as typeof fetch;
-  assert.deepEqual(await status(new Shopify(settings, notInstalled)), {
-    shopify: "app_not_installed",
-  });
+  assert.deepEqual(await status(new Shopify(settings, notInstalled)), "app_not_installed");
 
   const { calls, shopify } = fakeShopify(() => shop(REQUIRED_SCOPES));
   const app = buildApp(pool, { shopify });
   for (let i = 0; i < 3; i++) {
-    assert.deepEqual((await app.inject("/status")).json(), { shopify: "connected" });
+    assert.deepEqual((await app.inject("/status")).json(), { shopify: "connected", stockSync: "off" });
   }
   assert.deepEqual(calls, ["token", "query"]);
 });

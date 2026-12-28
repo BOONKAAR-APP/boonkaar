@@ -56,6 +56,7 @@ export class Shopify {
   readonly #settings: ShopifySettings;
   readonly #fetch: typeof fetch;
   readonly #base: string;
+  #locationId: string | undefined;
   #token: Promise<{ value: string; renewAt: number }> | undefined;
 
   constructor(settings: ShopifySettings, fetcher: typeof fetch = fetch) {
@@ -94,6 +95,61 @@ export class Shopify {
         (s) => !granted.has(s) && !granted.has(s.replace(/^read_/, "write_")),
       ),
     };
+  }
+
+  /** Adds to or takes from the count on the website. Repeats with the same key are ignored. */
+  async adjustStock(inventoryItemId: string, change: number, key: string): Promise<void> {
+    const locationId = await this.#mainLocation();
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation Adjust($input: InventoryAdjustQuantitiesInput!, $key: String!) {
+         result: inventoryAdjustQuantities(input: $input) @idempotent(key: $key) {
+           userErrors { field message }
+         }
+       }`,
+      {
+        key,
+        input: {
+          name: "available",
+          reason: "correction",
+          // Null skips Shopify's old-count check: an online sale may change it at any moment,
+          // and adding or subtracting stays correct when it does.
+          changes: [{ inventoryItemId, locationId, delta: change, changeFromQuantity: null }],
+        },
+      },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
+  /** Asks Shopify to send order and refund alerts to `address`, unless it already does. */
+  async subscribeToOrders(address: string): Promise<void> {
+    const wanted = [
+      // Only these fields are sent, so no customer details reach the app.
+      { topic: "ORDERS_CREATE", includeFields: ["id", "name", "line_items"] },
+      { topic: "REFUNDS_CREATE", includeFields: ["id", "order_id", "refund_line_items"] },
+    ];
+    const { webhookSubscriptions } = await this.query<{
+      webhookSubscriptions: { nodes: { topic: string; uri: string }[] };
+    }>("{ webhookSubscriptions(first: 100) { nodes { topic uri } } }");
+    for (const { topic, includeFields } of wanted) {
+      if (webhookSubscriptions.nodes.some((s) => s.topic === topic && s.uri === address)) continue;
+      const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+        `mutation Subscribe($topic: WebhookSubscriptionTopic!, $input: WebhookSubscriptionInput!) {
+           result: webhookSubscriptionCreate(topic: $topic, webhookSubscription: $input) {
+             userErrors { field message }
+           }
+         }`,
+        { topic, input: { uri: address, includeFields } },
+      );
+      throwUserErrors(result.userErrors);
+    }
+  }
+
+  async #mainLocation(): Promise<string> {
+    if (!this.#locationId) {
+      const { location } = await this.query<{ location: { id: string } }>("{ location { id } }");
+      this.#locationId = location.id;
+    }
+    return this.#locationId;
   }
 
   async #send(query: string, variables: Record<string, unknown>): Promise<Response> {
@@ -144,5 +200,11 @@ export class Shopify {
       value: body.access_token,
       renewAt: Date.now() + body.expires_in * 1000 - RENEW_EARLY_MS,
     };
+  }
+}
+
+function throwUserErrors(errors: { message: string }[]): void {
+  if (errors.length) {
+    throw new ShopifyError(`Shopify refused the change: ${errors.map((e) => e.message).join("; ")}`);
   }
 }

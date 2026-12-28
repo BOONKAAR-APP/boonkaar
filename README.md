@@ -6,12 +6,18 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 |---|---|
 | `src/stock.ts` | The stock rules. Every size is counted separately |
 | `src/shopify.ts` | The connection to the Shopify store |
+| `src/shopify-webhook.ts` | Receives order alerts from Shopify and checks they are genuine |
+| `src/orders.ts` | What each order, cancellation or return does to the stock |
+| `src/worker.ts` | Sends stock changes to Shopify and tries again if it is down |
 | `src/app.ts` | The status page and health checks |
 | `migrations/` | The database structure, applied in number order |
 | `test/` | Automatic checks of the rules |
 | `render.yaml` | What the server host should create |
 
 Secret keys never go in these files. They belong on Render's Environment page.
+
+Stock sync is off unless `STOCK_SYNC` is `on`. Switching it on makes the app register for the
+real store's order alerts and change its stock counts.
 
 ## For developers
 
