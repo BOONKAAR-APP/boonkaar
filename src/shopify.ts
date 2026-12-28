@@ -23,8 +23,21 @@ export interface ShopifySettings {
   clientSecret: string;
 }
 
+/** Shopify's reasons for refusing the app's keys. */
+const KEY_PROBLEMS = [
+  "shop_not_permitted",
+  "application_cannot_be_found",
+  "app_not_installed",
+] as const;
+
 export class ShopifyError extends Error {
   override name = "ShopifyError";
+  constructor(
+    message: string,
+    readonly keyProblem?: (typeof KEY_PROBLEMS)[number],
+  ) {
+    super(message);
+  }
 }
 
 /** Returns undefined until all three settings are filled in. */
@@ -120,9 +133,11 @@ export class Shopify {
     });
     if (!response.ok) {
       const text = await response.text();
-      const known = ["shop_not_permitted", "application_cannot_be_found", "app_not_installed"];
-      const reason = known.find((code) => text.includes(code)) ?? `HTTP ${response.status}`;
-      throw new ShopifyError(`Shopify did not accept the app's keys: ${reason}`);
+      const problem = KEY_PROBLEMS.find((code) => text.includes(code));
+      throw new ShopifyError(
+        `Shopify did not accept the app's keys: ${problem ?? `HTTP ${response.status}`}`,
+        problem,
+      );
     }
     const body = (await response.json()) as { access_token: string; expires_in: number };
     return {

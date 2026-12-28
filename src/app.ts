@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
-import type { Shopify } from "./shopify.js";
+import { type Shopify, ShopifyError } from "./shopify.js";
 
 const SHOPIFY_CHECK_EVERY_MS = 60_000;
 
@@ -53,7 +53,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
         },
         (error: unknown) => {
           request.log.error(error, "Shopify check failed");
-          return "failed";
+          return (error instanceof ShopifyError && error.keyProblem) || "failed";
         },
       );
       lastCheck = { at: Date.now(), result };

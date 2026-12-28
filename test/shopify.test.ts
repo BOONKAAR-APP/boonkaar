@@ -104,6 +104,11 @@ test("the status address reports each state and does not call Shopify every time
   assert.deepEqual(await status(fakeShopify(() => shop([])).shopify), {
     shopify: "permissions_missing",
   });
+  const notInstalled = (async () =>
+    new Response("app_not_installed", { status: 400 })) as unknown as typeof fetch;
+  assert.deepEqual(await status(new Shopify(settings, notInstalled)), {
+    shopify: "app_not_installed",
+  });
 
   const { calls, shopify } = fakeShopify(() => shop(REQUIRED_SCOPES));
   const app = buildApp(pool, { shopify });
