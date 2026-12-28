@@ -1,8 +1,12 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
+import { compareCounts } from "./compare.js";
 import { handleShopifyEvent, raiseAlert } from "./orders.js";
 import type { Shopify } from "./shopify.js";
 
 const CHECK_EVERY_MS = 30_000;
+const COMPARE_EVERY_MS = 6 * 60 * 60_000;
+const COMPARE_PAUSE_MS = 2 * 60_000;
 const BATCH = 50;
 /** After this many failures the owner is told. Tries continue, at most an hour apart. */
 const TELL_OWNER_AFTER = 5;
@@ -69,14 +73,34 @@ export function startWorker(pool: pg.Pool, shopify: Shopify): Worker {
         running = undefined;
       });
   };
+  const stopping = new AbortController();
+  let comparing: Promise<void> | undefined;
+  const compare = () => {
+    comparing ??= compareCounts(pool, shopify, () =>
+      sleep(COMPARE_PAUSE_MS, undefined, { signal: stopping.signal }),
+    )
+      .then(
+        (found) => console.log(`Stock comparison finished: ${found.length} differences`),
+        (error: unknown) => {
+          if (!stopping.signal.aborted) console.error("Stock comparison failed:", error);
+        },
+      )
+      .finally(() => {
+        comparing = undefined;
+      });
+  };
   const timer = setInterval(wake, CHECK_EVERY_MS);
+  const compareTimer = setInterval(compare, COMPARE_EVERY_MS);
   wake();
+  compare();
   return {
     wake,
     async stop() {
       clearInterval(timer);
+      clearInterval(compareTimer);
+      stopping.abort();
       again = false;
-      await running;
+      await Promise.all([running, comparing]);
     },
   };
 }

@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import { buildApp } from "../src/app.js";
+import { compareCounts } from "../src/compare.js";
 import { recordStock, undoMovement } from "../src/stock.js";
 import { Shopify } from "../src/shopify.js";
 import { runDueJobs } from "../src/worker.js";
@@ -25,6 +26,14 @@ class FakeStore {
       if (url.endsWith("access_token")) return json({ access_token: "t", expires_in: 86_399 });
       const { query, variables } = JSON.parse(init.body as string);
       if (query.startsWith("{ location")) return json({ data: { location: { id: "loc" } } });
+      if (query.startsWith("query Counts")) {
+        // One item a page, to check that every page is read.
+        const items = [...this.counts];
+        const at = Number(variables.after ?? 0);
+        const nodes = items.slice(at, at + 1).map(([id, quantity]) => ({ item: { id }, quantities: [{ quantity }] }));
+        const pageInfo = { hasNextPage: at + 1 < items.length, endCursor: String(at + 1) };
+        return json({ data: { location: { inventoryLevels: { nodes, pageInfo } } } });
+      }
       if (this.down) return new Response("", { status: 503 });
       assert.match(query, /@idempotent\(key: \$key\)/);
       if (!this.#keys.has(variables.key)) {
@@ -245,4 +254,26 @@ test("a refund without restocking changes nothing", async () => {
   await send("refunds/create", refund("no_restock"), "w2");
   await work();
   assert.equal((await ledger()).M, 7);
+});
+
+test("the comparison finds a lasting difference, tells the owner once and corrects nothing", async () => {
+  store.counts.set("item-L", 3);
+  const nothing = async () => {};
+  const expected = [{ sku: "BK-001-L", register: 4, website: 3 }];
+  assert.deepEqual(await compareCounts(pool, store.shopify, nothing), expected);
+  await compareCounts(pool, store.shopify, nothing);
+  assert.equal((await alerts()).length, 1);
+  assert.equal((await ledger()).L, 4);
+  assert.equal(store.counts.get("item-L"), 3);
+});
+
+test("the comparison ignores changes on their way and differences that settle", async () => {
+  await recordStock(pool, { source: "shop_sale", sku: "BK-001-M", quantity: 1, reference: "msg-1" });
+  store.counts.set("item-L", 3); // An online sale whose alert arrives during the pause.
+  const found = await compareCounts(pool, store.shopify, async () => {
+    await send("orders/create", order([11, "BK-001-L", 1]), "w1");
+    await work();
+  });
+  assert.deepEqual(found, []);
+  assert.deepEqual(await alerts(), []);
 });

@@ -120,6 +120,30 @@ export class Shopify {
     throwUserErrors(result.userErrors);
   }
 
+  /** The website's count of every item kept at the main location, by inventory item. */
+  async stockCounts(): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    const id = await this.#mainLocation();
+    let after: string | null = null;
+    do {
+      const answer: { location: { inventoryLevels: InventoryPage } } = await this.query(
+        `query Counts($id: ID!, $after: String) {
+           location(id: $id) {
+             inventoryLevels(first: 100, after: $after) {
+               nodes { item { id } quantities(names: ["available"]) { quantity } }
+               pageInfo { hasNextPage endCursor }
+             }
+           }
+         }`,
+        { id, after },
+      );
+      const { nodes, pageInfo }: InventoryPage = answer.location.inventoryLevels;
+      for (const { item, quantities } of nodes) counts.set(item.id, quantities[0]?.quantity ?? 0);
+      after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+    } while (after);
+    return counts;
+  }
+
   /** Asks Shopify to send order and refund alerts to `address`, unless it already does. */
   async subscribeToOrders(address: string): Promise<void> {
     const wanted = [
@@ -207,4 +231,9 @@ function throwUserErrors(errors: { message: string }[]): void {
   if (errors.length) {
     throw new ShopifyError(`Shopify refused the change: ${errors.map((e) => e.message).join("; ")}`);
   }
+}
+
+interface InventoryPage {
+  nodes: { item: { id: string }; quantities: { quantity: number }[] }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
 }
