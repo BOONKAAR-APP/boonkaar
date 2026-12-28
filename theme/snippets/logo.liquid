@@ -1,13 +1,12 @@
 {%- doc -%}
-  The logo chosen in Theme settings, or the Boonkaar name beside a woven diamond until one is chosen.
+  The logo chosen in Theme settings, or the Boonkaar lotus logo until one is chosen.
   @param {boolean} [on_dark] - Use the light logo
 {%- enddoc -%}
 {%- if on_dark -%}{%- assign logo = settings.logo_light -%}{%- else -%}{%- assign logo = settings.logo -%}{%- endif -%}
 {%- if logo -%}
   {{ logo | image_url: height: 156 | image_tag: alt: 'Boonkaar', loading: 'eager' }}
+{%- elsif on_dark -%}
+  <img src="{{ 'logo-light.svg' | asset_url }}" alt="Boonkaar" width="208" height="80">
 {%- else -%}
-  <svg aria-hidden="true" width="30" height="30" viewBox="0 0 7 7" fill="currentColor">
-    <path d="M3 0h1v1.020H3zM2 1h3v1.020H2zM1 2h2v1.020H1zM4 2h2v1.020H4zM0 3h2v1.020H0zM3 3h1v1.020H3zM5 3h2v1.020H5zM1 4h2v1.020H1zM4 4h2v1.020H4zM2 5h3v1.020H2zM3 6h1v1H3z"/>
-  </svg>
-  <span>Boonkaar</span>
+  <img src="{{ 'logo.svg' | asset_url }}" alt="Boonkaar" width="237" height="30">
 {%- endif -%}
