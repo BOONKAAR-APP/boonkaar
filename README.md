@@ -5,7 +5,8 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | Folder or file | What it holds |
 |---|---|
 | `src/stock.ts` | The stock rules. Every size is counted separately |
-| `src/app.ts` | The status page and health check |
+| `src/shopify.ts` | The connection to the Shopify store |
+| `src/app.ts` | The status page and health checks |
 | `migrations/` | The database structure, applied in number order |
 | `test/` | Automatic checks of the rules |
 | `render.yaml` | What the server host should create |

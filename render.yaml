@@ -15,6 +15,13 @@ services:
         fromDatabase:
           name: boonkaar-db
           property: connectionString
+      - key: SHOPIFY_STORE
+        value: hug0av-9d
+      # Typed in by hand on Render's Environment page, never saved here.
+      - key: SHOPIFY_CLIENT_ID
+        sync: false
+      - key: SHOPIFY_CLIENT_SECRET
+        sync: false
 
 databases:
   - name: boonkaar-db

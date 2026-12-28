@@ -1,8 +1,13 @@
 import { buildApp } from "./app.js";
 import { createPool } from "./db.js";
+import { Shopify, shopifySettings } from "./shopify.js";
 
 const pool = createPool();
-const app = buildApp(pool, { logger: true });
+const settings = shopifySettings();
+const app = buildApp(pool, {
+  logger: true,
+  shopify: settings && new Shopify(settings),
+});
 app.addHook("onClose", () => pool.end());
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

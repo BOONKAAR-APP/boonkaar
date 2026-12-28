@@ -1,0 +1,133 @@
+const API_VERSION = "2026-10";
+const TIMEOUT_MS = 15_000;
+/** Shopify tokens last 24 hours. Renew a little early so none expires mid-request. */
+const RENEW_EARLY_MS = 5 * 60_000;
+
+/** What the app is allowed to do in the store. Must match the app's version in Shopify. */
+export const REQUIRED_SCOPES = [
+  "read_products",
+  "write_products",
+  "read_inventory",
+  "write_inventory",
+  "read_locations",
+  "read_orders",
+  "write_files",
+  "read_publications",
+  "write_publications",
+] as const;
+
+export interface ShopifySettings {
+  /** The store name in its address: `my-store` for my-store.myshopify.com. */
+  store: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+export class ShopifyError extends Error {
+  override name = "ShopifyError";
+}
+
+/** Returns undefined until all three settings are filled in. */
+export function shopifySettings(env = process.env): ShopifySettings | undefined {
+  const store = env.SHOPIFY_STORE?.trim();
+  const clientId = env.SHOPIFY_CLIENT_ID?.trim();
+  const clientSecret = env.SHOPIFY_CLIENT_SECRET?.trim();
+  if (!store || !clientId || !clientSecret) return undefined;
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(store)) {
+    throw new ShopifyError("SHOPIFY_STORE must be only the store name, such as my-store");
+  }
+  return { store, clientId, clientSecret };
+}
+
+export class Shopify {
+  readonly #settings: ShopifySettings;
+  readonly #fetch: typeof fetch;
+  readonly #base: string;
+  #token: Promise<{ value: string; renewAt: number }> | undefined;
+
+  constructor(settings: ShopifySettings, fetcher: typeof fetch = fetch) {
+    this.#settings = settings;
+    this.#fetch = fetcher;
+    this.#base = `https://${settings.store}.myshopify.com/admin`;
+  }
+
+  async query<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+    let response = await this.#send(query, variables);
+    if (response.status === 401) {
+      // The token was cancelled early, for example after the app was reinstalled.
+      this.#token = undefined;
+      response = await this.#send(query, variables);
+    }
+    if (!response.ok) throw new ShopifyError(`Shopify answered with HTTP ${response.status}`);
+    const body = (await response.json()) as { data?: T; errors?: { message: string }[] };
+    if (body.errors?.length || !body.data) {
+      const reasons = body.errors?.map((e) => e.message).join("; ");
+      throw new ShopifyError(`Shopify refused the request: ${reasons || "no data returned"}`);
+    }
+    return body.data;
+  }
+
+  /** Asks the store who it is and which required permissions the app lacks. */
+  async checkConnection(): Promise<{ shopName: string; missingScopes: string[] }> {
+    const data = await this.query<{
+      shop: { name: string };
+      currentAppInstallation: { accessScopes: { handle: string }[] };
+    }>("{ shop { name } currentAppInstallation { accessScopes { handle } } }");
+    const granted = new Set(data.currentAppInstallation.accessScopes.map((s) => s.handle));
+    return {
+      shopName: data.shop.name,
+      // Permission to write includes permission to read.
+      missingScopes: REQUIRED_SCOPES.filter(
+        (s) => !granted.has(s) && !granted.has(s.replace(/^read_/, "write_")),
+      ),
+    };
+  }
+
+  async #send(query: string, variables: Record<string, unknown>): Promise<Response> {
+    const token = await this.#accessToken();
+    return this.#fetch(`${this.#base}/api/${API_VERSION}/graphql.json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
+      body: JSON.stringify({ query, variables }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  }
+
+  async #accessToken(): Promise<string> {
+    const saved = await this.#token;
+    if (saved && Date.now() < saved.renewAt) return saved.value;
+    // Requests that arrive together share one renewal.
+    const renewal = this.#requestToken();
+    this.#token = renewal;
+    try {
+      return (await renewal).value;
+    } catch (error) {
+      if (this.#token === renewal) this.#token = undefined;
+      throw error;
+    }
+  }
+
+  async #requestToken(): Promise<{ value: string; renewAt: number }> {
+    const response = await this.#fetch(`${this.#base}/oauth/access_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: this.#settings.clientId,
+        client_secret: this.#settings.clientSecret,
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      const known = ["shop_not_permitted", "application_cannot_be_found", "app_not_installed"];
+      const reason = known.find((code) => text.includes(code)) ?? `HTTP ${response.status}`;
+      throw new ShopifyError(`Shopify did not accept the app's keys: ${reason}`);
+    }
+    const body = (await response.json()) as { access_token: string; expires_in: number };
+    return {
+      value: body.access_token,
+      renewAt: Date.now() + body.expires_in * 1000 - RENEW_EARLY_MS,
+    };
+  }
+}

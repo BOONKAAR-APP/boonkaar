@@ -1,5 +1,8 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import type { Shopify } from "./shopify.js";
+
+const SHOPIFY_CHECK_EVERY_MS = 60_000;
 
 const page = `<!doctype html>
 <html lang="en">
@@ -15,7 +18,13 @@ const page = `<!doctype html>
 <body><h1>Boonkaar system</h1><p>The app is running.</p></body>
 </html>`;
 
-export function buildApp(pool: pg.Pool, options: { logger?: boolean } = {}): FastifyInstance {
+interface AppOptions {
+  logger?: boolean;
+  /** Left out until the store's keys have been added. */
+  shopify?: Shopify;
+}
+
+export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
 
   app.get("/", (_request, reply) => reply.type("text/html; charset=utf-8").send(page));
@@ -28,6 +37,28 @@ export function buildApp(pool: pg.Pool, options: { logger?: boolean } = {}): Fas
       request.log.error(error, "Database check failed");
       return reply.code(503).send({ status: "database_unavailable" });
     }
+  });
+
+  // Anyone can open this, so it says only whether things work. Details go to the log.
+  let lastCheck: { at: number; result: Promise<string> } | undefined;
+  app.get("/status", async (request) => {
+    const { shopify } = options;
+    if (!shopify) return { shopify: "not_set_up" };
+    if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
+      const result = shopify.checkConnection().then(
+        ({ missingScopes }) => {
+          if (missingScopes.length === 0) return "connected";
+          request.log.warn({ missingScopes }, "Shopify permissions are missing");
+          return "permissions_missing";
+        },
+        (error: unknown) => {
+          request.log.error(error, "Shopify check failed");
+          return "failed";
+        },
+      );
+      lastCheck = { at: Date.now(), result };
+    }
+    return { shopify: await lastCheck.result };
   });
 
   return app;
