@@ -1,0 +1,24 @@
+# Boonkaar system
+
+The private app that connects WhatsApp, Shopify, Delhivery and social media for Boonkaar.
+
+| Folder or file | What it holds |
+|---|---|
+| `src/stock.ts` | The stock rules. Every size is counted separately |
+| `src/app.ts` | The status page and health check |
+| `migrations/` | The database structure, applied in number order |
+| `test/` | Automatic checks of the rules |
+| `render.yaml` | What the server host should create |
+
+Secret keys never go in these files. They belong on Render's Environment page.
+
+## For developers
+
+Needs Node 22 and PostgreSQL. The tests wipe their database, whose name must end in `_test`.
+
+```
+npm ci
+TEST_DATABASE_URL=postgres://localhost/boonkaar_test npm test
+npm run typecheck
+npm run build && DATABASE_URL=... npm run migrate && DATABASE_URL=... npm start
+```
