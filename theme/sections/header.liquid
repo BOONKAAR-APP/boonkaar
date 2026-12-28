@@ -1,0 +1,42 @@
+{%- if section.settings.announcement != blank -%}
+  <div class="announce">{{ section.settings.announcement | escape }}</div>
+{%- endif -%}
+<header class="head">
+  <a class="brand" href="{{ routes.root_url }}">{% render 'logo' %}</a>
+  <nav class="menu" aria-label="{{ 'general.shop' | t }}">
+    {%- for block in section.blocks -%}
+      {%- assign category = block.settings.collection | default: collections[block.settings.handle] -%}
+      {%- if category.id -%}
+        <a href="{{ category.url }}"{% if category.id == collection.id %} aria-current="page"{% endif %} {{ block.shopify_attributes }}>{{ block.settings.label | default: category.title | escape }}</a>
+      {%- endif -%}
+    {%- endfor -%}
+    <a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a>
+  </nav>
+  <div class="icons">
+    <a href="{{ routes.search_url }}" aria-label="{{ 'general.search' | t }}">{% render 'icon', name: 'search' %}</a>
+    {%- if shop.customer_accounts_enabled -%}
+      <a href="{{ routes.account_url }}" aria-label="{{ 'general.account' | t }}">{% render 'icon', name: 'account' %}</a>
+    {%- endif -%}
+    <a href="{{ routes.cart_url }}" aria-label="{{ 'cart.title' | t }}, {{ cart.item_count }}">{% render 'icon', name: 'bag' %}{{ cart.item_count }}</a>
+  </div>
+</header>
+
+{% schema %}
+{
+  "name": "Header",
+  "settings": [
+    { "type": "text", "id": "announcement", "label": "Line at the top", "default": "Delivering across Odisha" }
+  ],
+  "blocks": [
+    {
+      "type": "category",
+      "name": "Category link",
+      "settings": [
+        { "type": "collection", "id": "collection", "label": "Category" },
+        { "type": "text", "id": "handle", "label": "Category address, used when no category is chosen above" },
+        { "type": "text", "id": "label", "label": "Short name" }
+      ]
+    }
+  ]
+}
+{% endschema %}

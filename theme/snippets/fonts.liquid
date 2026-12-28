@@ -1,0 +1,11 @@
+{% style %}
+  @font-face { font-family: "Rozha One"; src: url("{{ 'rozha-one-latin.woff2' | asset_url }}") format("woff2"); font-display: swap; }
+  {% assign weights = '400,600' | split: ',' %}
+  {% for weight in weights %}
+    {% assign latin = 'mukta-latin-' | append: weight | append: '.woff2' %}
+    {% assign extended = 'mukta-latin-ext-' | append: weight | append: '.woff2' %}
+    @font-face { font-family: Mukta; font-weight: {{ weight }}; src: url("{{ latin | asset_url }}") format("woff2"); font-display: swap; }
+    /* Holds the rupee sign. */
+    @font-face { font-family: Mukta; font-weight: {{ weight }}; src: url("{{ extended | asset_url }}") format("woff2"); font-display: swap; unicode-range: U+100-24F, U+1E00-1EFF, U+20A8, U+20B9; }
+  {% endfor %}
+{% endstyle %}

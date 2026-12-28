@@ -1,0 +1,24 @@
+{%- if recommendations.performed and recommendations.products_count > 0 -%}
+  <section class="band pink">
+    <h2>{{ 'product.related' | t }}</h2>
+    <ul class="grid">
+      {%- for item in recommendations.products -%}<li>{% render 'product-card', product: item %}</li>{%- endfor -%}
+    </ul>
+  </section>
+{%- else -%}
+  <related-products data-url="{{ routes.product_recommendations_url }}?section_id={{ section.id }}&product_id={{ product.id }}&limit=4"></related-products>
+  <script>
+    customElements.get('related-products') || customElements.define('related-products', class extends HTMLElement {
+      async connectedCallback() {
+        const answer = await fetch(this.dataset.url).catch(() => null);
+        if (!answer?.ok) return;
+        const found = new DOMParser().parseFromString(await answer.text(), 'text/html').querySelector('section');
+        if (found) this.replaceWith(found);
+      }
+    });
+  </script>
+{%- endif -%}
+
+{% schema %}
+{ "name": "Related products", "settings": [] }
+{% endschema %}

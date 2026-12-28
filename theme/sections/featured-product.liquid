@@ -1,0 +1,26 @@
+{%- assign item = section.settings.product | default: collections.all.products.first -%}
+{%- if item.id -%}
+  <section class="band pink">
+    <div class="split">
+      <a href="{{ item.url }}">
+        {{- item.featured_image | image_url: width: 1400 | image_tag: loading: 'lazy', widths: '400, 700, 1000, 1400', sizes: '(max-width: 760px) 100vw, 580px' -}}
+      </a>
+      <div class="stack buy">
+        <h2><a href="{{ item.url }}" style="color: inherit; text-decoration: none">{{ item.title | escape }}</a></h2>
+        <p class="price">{% render 'price', product: item %}</p>
+        {% render 'product-form', product: item %}
+        <a href="{{ item.url }}">{{ 'product.details' | t }}</a>
+      </div>
+    </div>
+  </section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "One product",
+  "settings": [
+    { "type": "product", "id": "product", "label": "Product", "info": "If empty, the first product on sale is shown." }
+  ],
+  "presets": [{ "name": "One product" }]
+}
+{% endschema %}

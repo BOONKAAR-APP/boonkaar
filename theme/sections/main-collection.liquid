@@ -1,0 +1,24 @@
+<section class="band">
+  <h1>{{ collection.title | escape }}</h1>
+  {%- if collection.description != blank -%}<div class="rte" style="margin-top: 12px">{{ collection.description }}</div>{%- endif -%}
+  {%- if collection.all_products_count > 0 -%}
+    {% render 'results-tools', results: collection, action: collection.url %}
+  {%- endif -%}
+  {%- paginate collection.products by 24 -%}
+    {%- if collection.products.size > 0 -%}
+      <ul class="grid">
+        {%- for item in collection.products -%}<li>{% render 'product-card', product: item %}</li>{%- endfor -%}
+      </ul>
+      {% render 'pages', paginate: paginate %}
+    {%- else -%}
+      <div class="stack" style="margin-top: 28px">
+        <p>{% if collection.all_products_count > 0 %}{{ 'filters.none' | t }}{% else %}{{ 'collection.empty' | t }}{% endif %}</p>
+        <a class="button" href="{% if collection.all_products_count > 0 %}{{ collection.url }}{% else %}{{ routes.all_products_collection_url }}{% endif %}">{% if collection.all_products_count > 0 %}{{ 'filters.clear' | t }}{% else %}{{ 'general.all_products' | t }}{% endif %}</a>
+      </div>
+    {%- endif -%}
+  {%- endpaginate -%}
+</section>
+
+{% schema %}
+{ "name": "Category", "settings": [] }
+{% endschema %}

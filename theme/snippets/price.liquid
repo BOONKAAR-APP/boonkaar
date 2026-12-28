@@ -1,0 +1,9 @@
+{%- doc -%}
+  A product's price, with the old price crossed out when it is reduced.
+  @param {product} product
+{%- enddoc -%}
+{%- if product.price_varies -%}{{ 'product.from' | t }} {% endif -%}
+{{- product.price | money_without_trailing_zeros -}}
+{%- if product.compare_at_price > product.price -%}
+  <s class="was"><span class="hidden">{{ 'product.old_price' | t }}</span>{{ product.compare_at_price | money_without_trailing_zeros }}</s>
+{%- endif -%}

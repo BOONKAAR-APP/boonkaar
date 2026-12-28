@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#a80f1e">
+    <title>{{ page_title }}{% unless page_title contains shop.name %} | {{ shop.name }}{% endunless %}</title>
+    {% if page_description %}<meta name="description" content="{{ page_description | escape }}">{% endif %}
+    <link rel="canonical" href="{{ canonical_url }}">
+    {% if settings.icon %}<link rel="icon" type="image/png" href="{{ settings.icon | image_url: width: 96, height: 96 }}">{% endif %}
+    {% render 'social-tags' %}
+    {% render 'fonts' %}
+    {{ 'base.css' | asset_url | stylesheet_tag: preload: true }}
+    {{ content_for_header }}
+  </head>
+  <body>
+    <a class="skip hidden" href="#main">{{ 'general.skip' | t }}</a>
+    {% sections 'header-group' %}
+    <main id="main">{{ content_for_layout }}</main>
+    {% sections 'footer-group' %}
+  </body>
+</html>

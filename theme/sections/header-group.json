@@ -1,0 +1,51 @@
+{
+  "type": "header",
+  "name": "Header",
+  "sections": {
+    "header": {
+      "type": "header",
+      "blocks": {
+        "kurtis": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-kurtis",
+            "label": "Kurtis"
+          }
+        },
+        "sarees": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-sarees",
+            "label": "Sarees"
+          }
+        },
+        "dupattas": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-dupattas",
+            "label": "Dupattas"
+          }
+        },
+        "jackets": {
+          "type": "category",
+          "settings": {
+            "handle": "mens-jackets",
+            "label": "Men’s jackets"
+          }
+        }
+      },
+      "block_order": [
+        "kurtis",
+        "sarees",
+        "dupattas",
+        "jackets"
+      ],
+      "settings": {
+        "announcement": "Delivering across Odisha"
+      }
+    }
+  },
+  "order": [
+    "header"
+  ]
+}

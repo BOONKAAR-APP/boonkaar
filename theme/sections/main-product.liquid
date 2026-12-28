@@ -1,0 +1,27 @@
+<section class="band">
+  <div class="split top">
+    <div class="photos">
+      {%- for media in product.media -%}
+        {%- if media.media_type == 'image' -%}
+          {%- if forloop.first -%}{%- assign loading = 'eager' -%}{%- else -%}{%- assign loading = 'lazy' -%}{%- endif -%}
+          {{ media | image_url: width: 1600 | image_tag: loading: loading, widths: '400, 700, 1000, 1600', sizes: '(max-width: 760px) 100vw, 580px' }}
+        {%- else -%}
+          {{ media | media_tag }}
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+    <div class="stack buy">
+      <h1>{{ product.title | escape }}</h1>
+      <p class="price">{% render 'price', product: product %}</p>
+      {% render 'product-form', product: product %}
+      {%- capture question -%}{{ 'product.question' | t: title: product.title }} {{ shop.url }}{{ product.url }}{%- endcapture -%}
+      {% render 'whatsapp-link', about: question %}
+      <div class="rte">{{ product.description }}</div>
+    </div>
+  </div>
+</section>
+<script type="application/ld+json">{{ product | structured_data }}</script>
+
+{% schema %}
+{ "name": "Product", "settings": [] }
+{% endschema %}

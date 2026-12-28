@@ -1,0 +1,62 @@
+{
+  "sections": {
+    "hero": {
+      "type": "hero",
+      "settings": {}
+    },
+    "categories": {
+      "type": "categories",
+      "blocks": {
+        "kurtis": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-kurtis",
+            "pattern": "kurti"
+          }
+        },
+        "sarees": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-sarees",
+            "pattern": "saree"
+          }
+        },
+        "dupattas": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-dupattas",
+            "pattern": "dupatta"
+          }
+        },
+        "jackets": {
+          "type": "category",
+          "settings": {
+            "handle": "mens-jackets",
+            "pattern": "jacket"
+          }
+        }
+      },
+      "block_order": [
+        "kurtis",
+        "sarees",
+        "dupattas",
+        "jackets"
+      ],
+      "settings": {}
+    },
+    "featured-product": {
+      "type": "featured-product",
+      "settings": {}
+    },
+    "our-shop": {
+      "type": "our-shop",
+      "settings": {}
+    }
+  },
+  "order": [
+    "hero",
+    "categories",
+    "featured-product",
+    "our-shop"
+  ]
+}

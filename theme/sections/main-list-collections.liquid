@@ -1,0 +1,22 @@
+<section class="band">
+  <h1>{{ 'general.categories' | t }}</h1>
+  {%- paginate collections by 24 -%}
+    <div class="tiles">
+      {%- for category in collections -%}
+        <a href="{{ category.url }}">
+          {%- if category.image -%}
+            {{ category.image | image_url: width: 900 | image_tag: loading: 'lazy', alt: '', widths: '250, 400, 600, 900', sizes: '(max-width: 600px) 50vw, 300px' }}
+          {%- else -%}
+            <img src="{{ 'saree.svg' | asset_url }}" alt="" width="400" height="500" loading="lazy">
+          {%- endif -%}
+          {{ category.title | escape }}
+        </a>
+      {%- endfor -%}
+    </div>
+    {% render 'pages', paginate: paginate %}
+  {%- endpaginate -%}
+</section>
+
+{% schema %}
+{ "name": "All categories", "settings": [] }
+{% endschema %}

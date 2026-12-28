@@ -1,0 +1,13 @@
+{%- doc -%}
+  @param {product} product
+{%- enddoc -%}
+<a class="card" href="{{ product.url }}">
+  <div class="pic">
+    {%- if product.featured_image -%}
+      {{ product.featured_image | image_url: width: 900 | image_tag: loading: 'lazy', widths: '250, 400, 600, 900', sizes: '(max-width: 600px) 50vw, 300px' }}
+    {%- endif -%}
+    {%- unless product.available -%}<span class="tag">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
+  </div>
+  <h3>{{ product.title | escape }}</h3>
+  <p>{% render 'price', product: product %}</p>
+</a>

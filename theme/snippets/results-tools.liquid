@@ -1,0 +1,44 @@
+{%- doc -%}
+  Filters and sorting for a category or search results.
+  @param {object} results - A collection or search object
+  @param {string} action - Address the form is sent to
+{%- enddoc -%}
+<form class="tools" action="{{ action }}" method="get">
+  {%- if results.terms -%}<input type="hidden" name="q" value="{{ results.terms | escape }}"><input type="hidden" name="type" value="product">{%- endif -%}
+  {%- if results.filters.size > 0 -%}
+    <details>
+      <summary>{{ 'filters.title' | t }}</summary>
+      <div class="panel">
+        {%- for filter in results.filters -%}
+          <fieldset>
+            <legend>{{ filter.label | escape }}</legend>
+            {%- if filter.type == 'price_range' -%}
+              <div class="sort">
+                <input class="pricebox" type="number" min="0" name="{{ filter.min_value.param_name }}" aria-label="{{ 'filters.lowest' | t }}" placeholder="0"{% if filter.min_value.value %} value="{{ filter.min_value.value | divided_by: 100 }}"{% endif %}>
+                <span>–</span>
+                <input class="pricebox" type="number" min="0" name="{{ filter.max_value.param_name }}" aria-label="{{ 'filters.highest' | t }}" placeholder="{{ filter.range_max | divided_by: 100.0 | ceil }}"{% if filter.max_value.value %} value="{{ filter.max_value.value | divided_by: 100 }}"{% endif %}>
+              </div>
+            {%- else -%}
+              {%- for value in filter.values -%}
+                <label class="check">
+                  <input type="checkbox" name="{{ value.param_name }}" value="{{ value.value | escape }}"{% if value.active %} checked{% endif %}{% if value.count == 0 and value.active == false %} disabled{% endif %}>
+                  {{ value.label | escape }} ({{ value.count }})
+                </label>
+              {%- endfor -%}
+            {%- endif -%}
+          </fieldset>
+        {%- endfor -%}
+      </div>
+    </details>
+  {%- endif -%}
+  <label class="sort">
+    {{ 'filters.sort' | t }}
+    <select name="sort_by">
+      {%- assign chosen = results.sort_by | default: results.default_sort_by -%}
+      {%- for option in results.sort_options -%}
+        <option value="{{ option.value }}"{% if option.value == chosen %} selected{% endif %}>{{ option.name | escape }}</option>
+      {%- endfor -%}
+    </select>
+  </label>
+  <button class="button line" type="submit">{{ 'filters.apply' | t }}</button>
+</form>

@@ -75,6 +75,7 @@ export class Shopify {
   readonly #fetch: typeof fetch;
   readonly #base: string;
   #locationId: string | undefined;
+  #websiteId: string | undefined;
   #token: Promise<{ value: string; renewAt: number }> | undefined;
 
   constructor(settings: ShopifySettings, fetcher: typeof fetch = fetch) {
@@ -274,6 +275,88 @@ export class Shopify {
           photos: product.media.nodes.map((m) => m.status),
         }
       : undefined;
+  }
+
+  /** True while visitors must enter a password to see the website. */
+  async websiteIsLocked(): Promise<boolean> {
+    const response = await this.#fetch(`https://${this.#settings.store}.myshopify.com/`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const goesTo = response.headers.get("location") ?? "";
+    return response.status >= 300 && response.status < 400 && /\/password$/.test(goesTo);
+  }
+
+  async createCollection(category: { handle: string; title: string; tags: string[] }): Promise<void> {
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation AddCategory($collection: CollectionCreateInput!) {
+         result: collectionCreate(collection: $collection) { userErrors { field message } }
+       }`,
+      {
+        collection: {
+          title: category.title,
+          handle: category.handle,
+          sources: [
+            {
+              source: {
+                title: category.title,
+                inclusion: {
+                  matchType: "ALL",
+                  conditions: [
+                    { productTag: { relation: "TAGGED_WITH", values: category.tags, matchType: "ANY" } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
+  async readCollection(
+    handle: string,
+  ): Promise<{ id: string; onWebsite: boolean; products: number } | undefined> {
+    const website = await this.#website();
+    const { collection } = await this.query<{
+      collection: { id: string; onWebsite: boolean; productsCount: { count: number } | null } | null;
+    }>(
+      `query Category($identifier: CollectionIdentifierInput!, $website: ID!) {
+         collection: collectionByIdentifier(identifier: $identifier) {
+           id
+           onWebsite: publishedOnPublication(publicationId: $website)
+           productsCount { count }
+         }
+       }`,
+      { identifier: { handle }, website },
+    );
+    return collection
+      ? { id: collection.id, onWebsite: collection.onWebsite, products: collection.productsCount?.count ?? 0 }
+      : undefined;
+  }
+
+  /** Lets a product or category appear on the website. */
+  async putOnWebsite(id: string): Promise<void> {
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation PutOnWebsite($id: ID!, $input: [PublicationInput!]!) {
+         result: publishablePublish(id: $id, input: $input) { userErrors { field message } }
+       }`,
+      { id, input: [{ publicationId: await this.#website() }] },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
+  async #website(): Promise<string> {
+    if (!this.#websiteId) {
+      const { publications } = await this.query<{
+        publications: { nodes: { id: string; name: string }[] };
+      }>("{ publications(first: 50) { nodes { id name } } }");
+      const website = publications.nodes.find((p) => p.name === "Online Store");
+      if (!website) throw new ShopifyError("The Online Store sales channel was not found");
+      this.#websiteId = website.id;
+    }
+    return this.#websiteId;
   }
 
   /** Asks Shopify to send order and refund alerts to `address`, unless it already does. */

@@ -1,0 +1,55 @@
+<div class="weave" aria-hidden="true" style="background-image: url('{{ 'band.svg' | asset_url }}')"></div>
+<footer class="foot dark">
+  <div class="cols">
+    <div class="first">
+      <a class="brand" href="{{ routes.root_url }}">{% render 'logo', on_dark: true %}</a>
+      <p>{{ section.settings.address | escape | newline_to_br }}</p>
+      <p>{% render 'whatsapp-link' %}</p>
+    </div>
+    <div>
+      <h2>{{ 'general.shop' | t }}</h2>
+      <ul>
+        {%- for block in section.blocks -%}
+          {%- assign category = block.settings.collection | default: collections[block.settings.handle] -%}
+          {%- if category.id -%}<li {{ block.shopify_attributes }}><a href="{{ category.url }}">{{ category.title | escape }}</a></li>{%- endif -%}
+        {%- endfor -%}
+        <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
+      </ul>
+    </div>
+    {%- comment -%} Only pages and policies that exist are linked. {%- endcomment -%}
+    {%- capture help -%}
+      {%- assign handles = 'about-us,contact,faqs' | split: ',' -%}
+      {%- for handle in handles -%}
+        {%- if pages[handle].id -%}<li><a href="{{ pages[handle].url }}">{{ pages[handle].title | escape }}</a></li>{%- endif -%}
+      {%- endfor -%}
+      {%- for policy in shop.policies -%}
+        <li><a href="{{ policy.url }}">{{ policy.title | escape }}</a></li>
+      {%- endfor -%}
+    {%- endcapture -%}
+    {%- if help != blank -%}
+      <div>
+        <h2>{{ 'general.help' | t }}</h2>
+        <ul>{{ help }}</ul>
+      </div>
+    {%- endif -%}
+  </div>
+</footer>
+
+{% schema %}
+{
+  "name": "Footer",
+  "settings": [
+    { "type": "textarea", "id": "address", "label": "Shop name and address", "default": "Krishna Fashion World\nBirmaharajpur, Odisha, India" }
+  ],
+  "blocks": [
+    {
+      "type": "category",
+      "name": "Category link",
+      "settings": [
+        { "type": "collection", "id": "collection", "label": "Category" },
+        { "type": "text", "id": "handle", "label": "Category address, used when no category is chosen above" }
+      ]
+    }
+  ]
+}
+{% endschema %}

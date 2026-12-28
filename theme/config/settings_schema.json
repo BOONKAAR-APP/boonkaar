@@ -1,0 +1,44 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "Boonkaar",
+    "theme_version": "1.0.0",
+    "theme_author": "Boonkaar",
+    "theme_documentation_url": "https://github.com/BOONKAAR-APP/boonkaar",
+    "theme_support_url": "https://github.com/BOONKAAR-APP/boonkaar"
+  },
+  {
+    "name": "Logo",
+    "settings": [
+      {
+        "type": "image_picker",
+        "id": "icon",
+        "label": "Browser tab picture",
+        "info": "A small square picture."
+      },
+      {
+        "type": "image_picker",
+        "id": "logo",
+        "label": "Logo",
+        "info": "Used on the white bar at the top."
+      },
+      {
+        "type": "image_picker",
+        "id": "logo_light",
+        "label": "Light logo",
+        "info": "Used on dark backgrounds, such as the bottom of the page."
+      }
+    ]
+  },
+  {
+    "name": "WhatsApp",
+    "settings": [
+      {
+        "type": "text",
+        "id": "whatsapp",
+        "label": "WhatsApp number for customers",
+        "info": "With country code, such as 91 and then the number. The button stays hidden while this is empty."
+      }
+    ]
+  }
+]

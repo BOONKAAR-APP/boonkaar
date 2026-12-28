@@ -27,6 +27,8 @@ interface AppOptions {
   webhook?: WebhookOptions;
   /** How adding each approved listing went, by product code. Filled in while the app runs. */
   listings?: ReadonlyMap<string, string>;
+  /** The same for each website category, by handle. */
+  categories?: ReadonlyMap<string, string>;
 }
 
 export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstance {
@@ -51,6 +53,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
     const rest = {
       stockSync: options.webhook ? "on" : "off",
       listings: Object.fromEntries(options.listings ?? []),
+      categories: Object.fromEntries(options.categories ?? []),
     };
     if (!shopify) return { shopify: "not_set_up", ...rest };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {

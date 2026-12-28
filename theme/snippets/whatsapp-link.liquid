@@ -1,0 +1,9 @@
+{%- doc -%}
+  Shows nothing until the shop's WhatsApp number is filled in under Theme settings.
+  @param {string} [class]
+  @param {string} [about] - What the customer is asking about
+{%- enddoc -%}
+{%- assign number = settings.whatsapp | remove: '+' | remove: ' ' | remove: '-' -%}
+{%- if number != blank -%}
+  <a class="{{ class }}" href="https://wa.me/{{ number }}{% if about %}?text={{ about | url_encode }}{% endif %}" target="_blank" rel="noopener">{{ 'general.whatsapp' | t }}</a>
+{%- endif -%}

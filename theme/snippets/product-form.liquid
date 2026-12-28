@@ -1,0 +1,29 @@
+{%- doc -%}
+  Size choice and the Add to bag button. Each size is its own stock item.
+  @param {product} product
+{%- enddoc -%}
+{%- form 'product', product -%}
+  {%- if form.errors -%}<div class="note" role="alert">{{ form.errors | default_errors }}</div>{%- endif -%}
+  {%- if product.has_only_default_variant -%}
+    <input type="hidden" name="id" value="{{ product.variants.first.id }}">
+  {%- else -%}
+    <fieldset>
+      <legend>{{ product.options | join: ' / ' | escape }}</legend>
+      <div class="sizes">
+        {%- for variant in product.variants -%}
+          <label>
+            <input type="radio" name="id" value="{{ variant.id }}" required{% unless variant.available %} disabled{% endunless %}{% if product.selected_variant.id == variant.id %} checked{% endif %}>
+            <span>{{ variant.title | escape }}</span>
+            {%- if variant.available and variant.inventory_management == 'shopify' and variant.inventory_quantity > 0 and variant.inventory_quantity <= 2 -%}
+              <small>{{ 'product.left' | t: count: variant.inventory_quantity }}</small>
+            {%- endif -%}
+            {%- unless variant.available -%}<span class="hidden">{{ 'product.sold_out' | t }}</span>{%- endunless -%}
+          </label>
+        {%- endfor -%}
+      </div>
+    </fieldset>
+  {%- endif -%}
+  <button class="button" type="submit"{% unless product.available %} disabled{% endunless %}>
+    {%- if product.available -%}{{ 'product.add' | t }}{%- else -%}{{ 'product.sold_out' | t }}{%- endif -%}
+  </button>
+{%- endform -%}

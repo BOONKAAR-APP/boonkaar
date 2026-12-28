@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { CATEGORIES, ensureCategory } from "./categories.js";
 import { createPool } from "./db.js";
 import { addAsDraft, readListings } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
@@ -14,10 +15,12 @@ if (syncOn && !shopify) throw new Error("STOCK_SYNC is on, but the Shopify keys 
 
 const worker = syncOn && shopify ? startWorker(pool, shopify) : undefined;
 const listings = new Map<string, string>();
+const categories = new Map<string, string>();
 const app = buildApp(pool, {
   logger: true,
   shopify,
   listings,
+  categories,
   webhook: worker && settings && {
     secret: settings.clientSecret,
     store: settings.store,
@@ -64,5 +67,21 @@ if (shopify) {
     }
   } catch (error) {
     app.log.error(error, "The listings could not be read");
+  }
+}
+
+if (shopify) {
+  const locked = await shopify.websiteIsLocked().catch((error: unknown) => {
+    app.log.error(error, "Could not tell whether the website is locked");
+    return false;
+  });
+  for (const category of CATEGORIES) {
+    try {
+      const { onWebsite, products } = await ensureCategory(shopify, category, locked);
+      categories.set(category.handle, `${onWebsite ? "on_website" : "hidden"}, products: ${products}`);
+    } catch (error) {
+      app.log.error(error, `Category ${category.handle} could not be added`);
+      categories.set(category.handle, "failed");
+    }
   }
 }

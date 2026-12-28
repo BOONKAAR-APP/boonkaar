@@ -1,0 +1,17 @@
+<section class="band pink">
+  {%- form 'contact', class: 'stack', style: 'max-width: 620px' -%}
+    <h2>{{ 'contact.title' | t }}</h2>
+    {%- if form.posted_successfully? -%}<p class="note" role="status" style="background: #fff">{{ 'contact.sent' | t }}</p>{%- endif -%}
+    {%- if form.errors -%}<div role="alert">{{ form.errors | default_errors }}</div>{%- endif -%}
+    <label class="field">{{ 'contact.name' | t }}<input type="text" name="contact[name]" autocomplete="name" required></label>
+    <label class="field">{{ 'contact.email' | t }}<input type="email" name="contact[email]" autocomplete="email" required></label>
+    <label class="field">{{ 'contact.phone' | t }}<input type="tel" name="contact[phone]" autocomplete="tel"></label>
+    <label class="field">{{ 'contact.message' | t }}<textarea name="contact[body]" rows="6" required></textarea></label>
+    <button class="button" type="submit">{{ 'contact.send' | t }}</button>
+    {% render 'whatsapp-link' %}
+  {%- endform -%}
+</section>
+
+{% schema %}
+{ "name": "Contact form", "settings": [] }
+{% endschema %}

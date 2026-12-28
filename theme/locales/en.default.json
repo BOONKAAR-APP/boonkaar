@@ -1,0 +1,77 @@
+{
+  "general": {
+    "skip": "Skip to content",
+    "shop": "Shop",
+    "help": "Help",
+    "all_products": "All products",
+    "categories": "Categories",
+    "search": "Search",
+    "account": "Your account",
+    "whatsapp": "Ask us on WhatsApp",
+    "pages": "Pages",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "home": {
+    "hero_alt": "Red Sambalpuri cotton kurti with patterned stripes and a black dupatta"
+  },
+  "product": {
+    "from": "From",
+    "old_price": "Old price",
+    "sold_out": "Sold out",
+    "add": "Add to bag",
+    "left": {
+      "one": "{{ count }} left",
+      "other": "{{ count }} left"
+    },
+    "details": "See full details",
+    "question": "I have a question about {{ title }}:",
+    "related": "You may also like"
+  },
+  "collection": {
+    "empty": "New pieces are coming here soon."
+  },
+  "filters": {
+    "title": "Filter",
+    "sort": "Sort by",
+    "apply": "Show",
+    "lowest": "Lowest price",
+    "highest": "Highest price",
+    "none": "Nothing matches these filters.",
+    "clear": "Clear filters"
+  },
+  "search": {
+    "title": "Search",
+    "label": "What are you looking for?",
+    "none": "We found nothing for “{{ terms }}”. Try a shorter word, such as kurti."
+  },
+  "cart": {
+    "title": "Your bag",
+    "empty": "Your bag is empty.",
+    "pieces": "Pieces",
+    "remove": "Remove",
+    "total": "Total",
+    "delivery": "Any delivery charge is shown at checkout.",
+    "update": "Update bag",
+    "checkout": "Check out"
+  },
+  "contact": {
+    "title": "Send us a message",
+    "name": "Your name",
+    "email": "Email",
+    "phone": "Phone",
+    "message": "Message",
+    "send": "Send",
+    "sent": "Thank you. We have your message."
+  },
+  "missing": {
+    "title": "We can’t find that page",
+    "text": "It may have moved, or the piece may be sold."
+  },
+  "password": {
+    "title": "Opening soon",
+    "label": "Password",
+    "enter": "Enter",
+    "wrong": "That password is not right."
+  }
+}

@@ -12,6 +12,8 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | `src/compare.ts` | Checks that the website and the stock register agree |
 | `src/listings.ts` | Adds approved products to Shopify as hidden drafts |
 | `listings/` | One folder for each product the owner has approved |
+| `src/categories.ts` | The website categories and which product tags fill them |
+| `theme/` | The design of the website, uploaded to Shopify as a ZIP file |
 | `src/app.ts` | The status page and health checks |
 | `migrations/` | The database structure, applied in number order |
 | `test/` | Automatic checks of the rules |
