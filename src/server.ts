@@ -56,8 +56,11 @@ if (worker && shopify) {
         orderAlerts = "on";
       } catch (error) {
         // Shopify refuses order alerts until the owner allows the app to see order data.
-        const refused = error instanceof Error && /protected|not approved|access denied/i.test(error.message);
-        orderAlerts = refused ? "permission_needed" : "failed";
+        const reason = error instanceof Error ? error.message : "";
+        orderAlerts = /protected/i.test(reason)
+          ? "order_data_permission_needed"
+          : /not approved|denied|permission/i.test(reason) ? "other_permission_needed" : "failed";
+        shopify.renewToken();
         app.log.error(error, "Shopify order alerts could not be set up");
         retry = setTimeout(setUp, ORDER_ALERTS_RETRY_MS);
       }

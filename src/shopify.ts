@@ -381,6 +381,11 @@ export class Shopify {
     return this.#websiteId;
   }
 
+  /** Drops the saved token. A new one picks up permissions the owner has just given. */
+  renewToken(): void {
+    this.#token = undefined;
+  }
+
   /** Asks Shopify to send order and refund alerts to `address`, unless it already does. */
   async subscribeToOrders(address: string): Promise<void> {
     const wanted = [
