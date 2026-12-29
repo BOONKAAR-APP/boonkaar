@@ -1,0 +1,50 @@
+{
+  "code": "BK-002",
+  "title": "Blue Sambalpuri Kurti Set with Red-Pink Pants and Dupatta",
+  "handle": "blue-sambalpuri-kurti-set-bk-002",
+  "descriptionHtml": "<p>A ready-to-wear three-piece set. The blue kurti has Sambalpuri motifs in lines down the front, small flower motifs, a notched round neck and small pink ties at the sleeves. It comes with plain red-pink pants and a red-pink dupatta with a patterned navy border.</p><ul><li><strong>In the set:</strong> kurti, pants and dupatta</li><li><strong>Colour:</strong> blue and red-pink</li></ul>",
+  "productType": "Kurti Set",
+  "tags": [
+    "Sambalpuri",
+    "Kurti Set",
+    "Blue",
+    "Pink"
+  ],
+  "price": 1500,
+  "sizes": [
+    {
+      "size": "40",
+      "pieces": 3
+    },
+    {
+      "size": "42",
+      "pieces": 2
+    },
+    {
+      "size": "44",
+      "pieces": 4
+    },
+    {
+      "size": "46",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-full-set.jpg",
+      "alt": "Blue kurti with red-pink pants and dupatta, full view"
+    },
+    {
+      "file": "2-upper-half.jpg",
+      "alt": "Blue kurti with small flower motifs and notched neck, upper half"
+    },
+    {
+      "file": "3-dupatta-border.jpg",
+      "alt": "Patterned navy border of the red-pink dupatta, close view"
+    },
+    {
+      "file": "4-neck-and-pattern.jpg",
+      "alt": "Neck and motifs of the blue kurti, close view"
+    }
+  ]
+}

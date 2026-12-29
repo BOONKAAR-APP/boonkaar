@@ -1,0 +1,50 @@
+{
+  "code": "BK-003",
+  "title": "Pink Sambalpuri Kurti Set with Black Pants and Dupatta",
+  "handle": "pink-sambalpuri-kurti-set-bk-003",
+  "descriptionHtml": "<p>A ready-to-wear three-piece set. The bright pink kurti has patterned Sambalpuri stripes, small dark motifs, and black pointed trim at the neck and sleeves. It comes with plain black pants and a black dupatta with a patterned white and pink border.</p><ul><li><strong>In the set:</strong> kurti, pants and dupatta</li><li><strong>Colour:</strong> pink and black</li></ul>",
+  "productType": "Kurti Set",
+  "tags": [
+    "Sambalpuri",
+    "Kurti Set",
+    "Pink",
+    "Black"
+  ],
+  "price": 1500,
+  "sizes": [
+    {
+      "size": "40",
+      "pieces": 3
+    },
+    {
+      "size": "42",
+      "pieces": 2
+    },
+    {
+      "size": "44",
+      "pieces": 4
+    },
+    {
+      "size": "46",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-full-set.jpg",
+      "alt": "Pink kurti with black pants and dupatta, full view"
+    },
+    {
+      "file": "2-upper-half.jpg",
+      "alt": "Pink kurti with patterned stripes and black neck trim, upper half"
+    },
+    {
+      "file": "3-dupatta-border.jpg",
+      "alt": "Patterned white and pink border of the black dupatta, close view"
+    },
+    {
+      "file": "4-neck-and-pattern.jpg",
+      "alt": "Neck trim of the pink kurti and dupatta border, close view"
+    }
+  ]
+}
