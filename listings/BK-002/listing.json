@@ -1,8 +1,8 @@
 {
   "code": "BK-002",
-  "title": "Blue Sambalpuri Kurti Set with Red-Pink Pants and Dupatta",
+  "title": "Blue Sambalpuri Cotton Kurti Set with Red-Pink Pants and Dupatta",
   "handle": "blue-sambalpuri-kurti-set-bk-002",
-  "descriptionHtml": "<p>A ready-to-wear three-piece set. The blue kurti has Sambalpuri motifs in lines down the front, small flower motifs, a notched round neck and small pink ties at the sleeves. It comes with plain red-pink pants and a red-pink dupatta with a patterned navy border.</p><ul><li><strong>In the set:</strong> kurti, pants and dupatta</li><li><strong>Colour:</strong> blue and red-pink</li></ul>",
+  "descriptionHtml": "<p>A ready-to-wear three-piece cotton set. The blue kurti has Sambalpuri motifs in lines down the front, small flower motifs, a notched round neck and small pink ties at the sleeves. It comes with plain red-pink pants and a red-pink dupatta with a patterned navy border.</p><ul><li><strong>In the set:</strong> kurti, pants and dupatta</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> blue and red-pink</li></ul>",
   "productType": "Kurti Set",
   "tags": [
     "Sambalpuri",
@@ -12,6 +12,7 @@
   ],
   "price": 1500,
   "showOnWebsite": true,
+  "revision": 2,
   "sizes": [
     {
       "size": "40",

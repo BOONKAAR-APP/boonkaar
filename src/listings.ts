@@ -21,6 +21,8 @@ export interface Listing {
   photos: { file: string; alt: string }[];
   /** True once the owner has approved showing it on the website. */
   showOnWebsite?: boolean;
+  /** Raised by one when the owner approves a new title or description for a product already added. */
+  revision?: number;
 }
 
 export async function readListings(folder: string): Promise<{ listing: Listing; folder: string }[]> {
@@ -96,6 +98,24 @@ export async function syncListing(
   if (!saved || !isOnWebsite(saved)) return { state: "needs_checking", problems: ["it is not on the website"] };
   await markShown();
   return { state: "on_website", problems };
+}
+
+/**
+ * Writes a new approved title and description once. A change the owner makes in Shopify
+ * afterwards stays until a newer revision is approved.
+ */
+export async function syncWords(pool: pg.Pool, shopify: Shopify, listing: Listing): Promise<boolean> {
+  const revision = listing.revision ?? 1;
+  const { rows } = await pool.query(
+    "SELECT 1 FROM products WHERE code = $1 AND listing_revision < $2",
+    [listing.code, revision],
+  );
+  if (!rows.length) return false;
+  await shopify.changeWords(listing.handle, listing.title, listing.descriptionHtml);
+  await pool.query("UPDATE products SET listing_revision = $2, name = $3 WHERE code = $1", [
+    listing.code, revision, listing.title,
+  ]);
+  return true;
 }
 
 function isOnWebsite(product: SavedProduct): boolean {

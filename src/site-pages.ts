@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type pg from "pg";
 import type { Shopify } from "./shopify.js";
+import { sameWords } from "./words.js";
 
 /** An information page of the website. Its words are kept in `pages/<name>.html`. */
 export type SitePage = { name: string } & (
@@ -47,7 +48,7 @@ export async function syncSitePage(
   const before = await read();
   if ("policy" in page) await shopify.savePolicy(page.policy, body);
   else await shopify.savePage(page, body);
-  if (words((await read()) ?? "") !== words(body)) throw new Error(`Shopify did not keep the words of the page ${page.name}`);
+  if (!sameWords((await read()) ?? "", body)) throw new Error(`Shopify did not keep the words of the page ${page.name}`);
 
   await pool.query(
     `INSERT INTO site_pages (name, written_hash, replaced_body) VALUES ($1, $2, $3)
@@ -56,7 +57,3 @@ export async function syncSitePage(
   );
   return "written";
 }
-
-/** Shopify may tidy the HTML, so only the words are compared. */
-const words = (html: string) =>
-  html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&(?:#39|rsquo);/g, "’").replace(/&#8377;/g, "₹").replace(/\s+/g, "");

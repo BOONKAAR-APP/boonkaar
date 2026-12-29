@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
-import { addAsDraft, type Listing, readListings, syncListing } from "../src/listings.js";
+import { addAsDraft, type Listing, readListings, syncListing, syncWords } from "../src/listings.js";
 import { recordStock } from "../src/stock.js";
 import { Shopify } from "../src/shopify.js";
 import { freshDatabase } from "./database.js";
@@ -59,6 +59,12 @@ function fakeShopify() {
       assert.deepEqual(v, { id: "kurti-set-bk-001", input: [{ publicationId: "web" }] });
       state.channels.push("Online Store");
       return json({ result: { userErrors: [] } });
+    }
+    if (query.startsWith("mutation ChangeWords")) {
+      assert.deepEqual(Object.keys(v.product), ["id", "title", "descriptionHtml"]);
+      const { id, ...words } = v.product;
+      Object.assign(state.products.get(id), words);
+      return json({ result: { userErrors: [], product: words } });
     }
     if (query.startsWith("mutation Activate")) {
       state.products.get(v.product.id).status = v.product.status;
@@ -161,6 +167,22 @@ test("a product that would also show outside the website stays a draft", async (
   const { state: result, problems } = await syncListing(pool, shopify, await entry(), true, noWait);
   assert.deepEqual([result, problems], ["needs_checking", ["it would also show on Shop"]]);
   assert.equal(state.products.get("kurti-set-bk-001").status, "DRAFT");
+});
+
+test("new approved words are written once and change nothing else", async () => {
+  const { state, shopify } = fakeShopify();
+  await write({ ...listing, showOnWebsite: true });
+  await syncListing(pool, shopify, await entry(), true, noWait);
+  assert.equal(await syncWords(pool, shopify, listing), false);
+  const before = structuredClone(state.products.get(listing.handle));
+  const changed = { ...listing, title: "Cotton Kurti Set", descriptionHtml: "<p>In cotton</p>", revision: 2 };
+  assert.equal(await syncWords(pool, shopify, changed), true);
+  const saved = state.products.get(listing.handle);
+  assert.deepEqual(saved, { ...before, title: changed.title, descriptionHtml: changed.descriptionHtml });
+  assert.equal((await pool.query("SELECT name FROM products")).rows[0].name, "Cotton Kurti Set");
+  saved.title = "Mine";
+  assert.equal(await syncWords(pool, shopify, changed), false);
+  assert.equal(saved.title, "Mine");
 });
 
 test("mistakes in a listing file are refused", async () => {

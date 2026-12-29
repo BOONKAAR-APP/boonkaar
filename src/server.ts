@@ -1,7 +1,7 @@
 import { buildApp } from "./app.js";
 import { CATEGORIES, ensureCategory } from "./categories.js";
 import { createPool } from "./db.js";
-import { readListings, syncListing } from "./listings.js";
+import { readListings, syncListing, syncWords } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
 import { readSitePage, SITE_PAGES, syncSitePage } from "./site-pages.js";
@@ -99,7 +99,9 @@ if (shopify) {
       try {
         const { state, problems } = await syncListing(pool, shopify, entry, websiteLocked);
         if (problems.length) app.log.error({ code, problems }, "The product in Shopify is not right");
-        listings.set(code, state);
+        if (await syncWords(pool, shopify, entry.listing)) app.log.info(`New words written for ${code}`);
+        const { revision } = entry.listing;
+        listings.set(code, revision ? `${state}, words: ${revision}` : state);
       } catch (error) {
         app.log.error(error, `Listing ${code} could not be added`);
         listings.set(code, "failed");

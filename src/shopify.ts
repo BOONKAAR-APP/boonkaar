@@ -1,3 +1,5 @@
+import { sameWords } from "./words.js";
+
 const API_VERSION = "2026-10";
 const TIMEOUT_MS = 15_000;
 /** What Shopify calls the website among its sales channels. */
@@ -390,6 +392,28 @@ export class Shopify {
       { shopPolicy: { type, body } },
     );
     throwUserErrors(result.userErrors);
+  }
+
+  /** Changes only the product's name and description. Its address, price, stock and photos stay. */
+  async changeWords(handle: string, title: string, descriptionHtml: string): Promise<void> {
+    const saved = await this.readProduct(handle);
+    if (!saved) throw new ShopifyError(`The product ${handle} is not in Shopify`);
+    const { result } = await this.query<{
+      result: { product: { title: string; descriptionHtml: string } | null; userErrors: { message: string }[] };
+    }>(
+      `mutation ChangeWords($product: ProductUpdateInput!) {
+         result: productUpdate(product: $product) {
+           product { title descriptionHtml }
+           userErrors { field message }
+         }
+       }`,
+      { product: { id: saved.id, title, descriptionHtml } },
+    );
+    throwUserErrors(result.userErrors);
+    const { product } = result;
+    if (product?.title !== title || !sameWords(product.descriptionHtml, descriptionHtml)) {
+      throw new ShopifyError(`Shopify did not keep the words of ${handle}`);
+    }
   }
 
   /** Takes a product out of draft. It appears wherever it has been put, such as the website. */
