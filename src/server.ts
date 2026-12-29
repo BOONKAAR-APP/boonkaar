@@ -16,7 +16,9 @@ if (syncOn && !shopify) throw new Error("STOCK_SYNC is on, but the Shopify keys 
 const worker = syncOn && shopify ? startWorker(pool, shopify) : undefined;
 const listings = new Map<string, string>();
 const categories = new Map<string, string>();
+const ORDER_ALERTS_RETRY_MS = 60_000;
 let orderAlerts = "setting_up";
+let retry: NodeJS.Timeout | undefined;
 const app = buildApp(pool, {
   logger: true,
   shopify,
@@ -30,6 +32,7 @@ const app = buildApp(pool, {
   },
 });
 app.addHook("onClose", async () => {
+  clearTimeout(retry);
   await worker?.stop();
   await pool.end();
 });
@@ -47,15 +50,19 @@ if (worker && shopify) {
     orderAlerts = "failed";
     app.log.error("RENDER_EXTERNAL_URL is missing, so Shopify cannot send alerts");
   } else {
-    shopify.subscribeToOrders(address + WEBHOOK_PATH).then(
-      () => {
+    const setUp = async () => {
+      try {
+        await shopify.subscribeToOrders(address + WEBHOOK_PATH);
         orderAlerts = "on";
-      },
-      (error: unknown) => {
-        orderAlerts = "failed";
+      } catch (error) {
+        // Shopify refuses order alerts until the owner allows the app to see order data.
+        const refused = error instanceof Error && /protected|not approved|access denied/i.test(error.message);
+        orderAlerts = refused ? "permission_needed" : "failed";
         app.log.error(error, "Shopify order alerts could not be set up");
-      },
-    );
+        retry = setTimeout(setUp, ORDER_ALERTS_RETRY_MS);
+      }
+    };
+    void setUp();
   }
 }
 
