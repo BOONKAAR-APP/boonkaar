@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { after, before, beforeEach, test } from "node:test";
+import type pg from "pg";
+import { buildApp } from "../src/app.js";
+import { shopPassword } from "../src/shop-page.js";
+import { recordStock } from "../src/stock.js";
+import { freshDatabase } from "./database.js";
+
+const PASSWORD = "three red lotus";
+let pool: pg.Pool;
+let app: ReturnType<typeof buildApp>;
+let cookie: string;
+let woken: number;
+const start = () => buildApp(pool, { shopPage: { password: PASSWORD, onChanged: () => void woken++ } });
+
+before(async () => { pool = await freshDatabase(); });
+after(() => pool.end());
+beforeEach(async () => {
+  await pool.query("TRUNCATE products, variants, stock_levels, stock_movements, shopify_pushes, alerts RESTART IDENTITY CASCADE");
+  await pool.query("INSERT INTO products (code, name) VALUES ('BK-002', 'Blue <Kurti> Set')");
+  await pool.query(`INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id)
+    VALUES (1, 'BK-002-40', '40', 'a'), (1, 'BK-002-42', '42', 'b')`);
+  await pool.query("INSERT INTO stock_levels (variant_id) SELECT id FROM variants");
+  for (const sku of ["BK-002-40", "BK-002-42"]) await recordStock(pool, { source: "stock_in", sku, quantity: 2, reference: "opening" });
+  await pool.query("TRUNCATE shopify_pushes");
+  woken = 0;
+  app = start();
+  cookie = String((await post("/shop/login", { password: PASSWORD }, "")).headers["set-cookie"]).split(";")[0]!;
+});
+
+const post = (url: string, fields: Record<string, string> = {}, as = cookie, headers = {}) => app.inject({
+  method: "POST", url, payload: new URLSearchParams(fields).toString(),
+  headers: { "content-type": "application/x-www-form-urlencoded", cookie: as, ...headers },
+});
+const get = (url: string, as = cookie) => app.inject({ url, headers: { cookie: as } });
+const fieldsOf = (body: string) => Object.fromEntries([...body.matchAll(/name="(\w+)" value="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]));
+const count = async (sku = "BK-002-42") =>
+  (await pool.query("SELECT available FROM stock_levels JOIN variants ON id = variant_id WHERE sku = $1", [sku])).rows[0].available;
+const pushes = async () => (await pool.query("SELECT change FROM shopify_pushes ORDER BY id")).rows.map((r) => r.change);
+
+test("nobody sees or changes anything without the password", async () => {
+  for (const url of ["/shop", "/shop/change?kind=shop_sale&sku=BK-002-42", "/shop/photo/BK-002", "/shop/undo/1"]) {
+    const { body } = await get(url, "");
+    assert.match(body, /type="password"/);
+    assert.doesNotMatch(body, /Blue/);
+  }
+  const forged = `boonkaar_shop=${Date.now() + 1e9}.${"0".repeat(64)}`;
+  for (const as of ["", forged, cookie.replace(/=(\d+)/, (_m, n) => `=${Number(n) + 1}`)]) {
+    await post("/shop/change", { sku: "BK-002-42", kind: "shop_sale", pieces: "1", once: crypto.randomUUID() }, as);
+  }
+  assert.equal(await count(), 2);
+});
+
+test("a sale is saved only after Yes, once, for one size, and goes to the website", async () => {
+  const question = await get("/shop/change?kind=shop_sale&sku=BK-002-42");
+  assert.match(question.body, /2 → 1/);
+  assert.equal(await count(), 2);
+  const fields = fieldsOf(question.body);
+  const [first, second] = await Promise.all([post("/shop/change", fields), post("/shop/change", fields)]);
+  assert.equal(first.headers.location, second.headers.location);
+  assert.deepEqual([await count(), await count("BK-002-40"), await pushes()], [1, 2, [-1]]);
+  assert.ok(woken > 0);
+  const home = (await get(first.headers.location!)).body;
+  assert.match(home, /Saved\.<\/b> Blue &lt;Kurti&gt; Set, size 42: 2 → 1/);
+});
+
+test("the count cannot go below zero", async () => {
+  assert.equal(fieldsOf((await get("/shop/change?kind=shop_sale&sku=BK-002-42&pieces=9")).body).pieces, "2");
+  const fields = fieldsOf((await get("/shop/change?kind=shop_sale&sku=BK-002-42&pieces=2")).body);
+  await recordStock(pool, { source: "online_sale", sku: "BK-002-42", quantity: 1, reference: "line:1" });
+  const answer = await post("/shop/change", fields);
+  assert.match(answer.body, /I changed nothing.*only 1 piece/);
+  assert.equal(await count(), 1);
+});
+
+test("new pieces are added, and a change can be taken back once", async () => {
+  await post("/shop/change", fieldsOf((await get("/shop/change?kind=stock_in&sku=BK-002-42&pieces=3")).body));
+  assert.equal(await count(), 5);
+  const link = (await get("/shop")).body.match(/\/shop\/undo\/\d+/)![0];
+  assert.match((await get(link)).body, /New stock: 3 pieces/);
+  await post(link);
+  await post(link);
+  assert.deepEqual([await count(), await pushes()], [2, [3, -3]]);
+  assert.match((await get("/shop")).body, /Taken back/);
+});
+
+test("online orders and the first count cannot be taken back here", async () => {
+  await recordStock(pool, { source: "online_sale", sku: "BK-002-42", quantity: 1, reference: "line:1" });
+  for (const { id } of (await pool.query("SELECT id FROM stock_movements")).rows) await post(`/shop/undo/${id}`);
+  assert.deepEqual([await count(), await count("BK-002-40")], [1, 2]);
+});
+
+test("bad amounts and forms from other websites change nothing", async () => {
+  const fields = fieldsOf((await get("/shop/change?kind=shop_sale&sku=BK-002-42")).body);
+  const wrongs: Record<string, string>[] = [{ pieces: "-1" }, { pieces: "1.5" }, { pieces: "x" }, { kind: "online_sale" }, { sku: "BK-009" }, { once: "" }];
+  for (const change of wrongs) {
+    await post("/shop/change", { ...fields, ...change });
+  }
+  assert.equal((await post("/shop/change", fields, cookie, { origin: "https://other.example" })).statusCode, 403);
+  assert.equal((await post("/shop/change", fields, cookie, { "sec-fetch-site": "cross-site" })).statusCode, 403);
+  assert.equal(await count(), 2);
+});
+
+test("guessing is stopped after ten wrong passwords, without logging the owner out", async () => {
+  for (let i = 0; i < 10; i++) assert.equal((await post("/shop/login", { password: "wrong" }, "")).statusCode, 401);
+  assert.equal((await post("/shop/login", { password: PASSWORD }, "")).statusCode, 429);
+  assert.match((await get("/shop")).body, /What did you sell/);
+});
+
+test("problems are shown until they are checked", async () => {
+  await pool.query("INSERT INTO alerts (reference, message) VALUES ('a', 'Count the shelf.')");
+  assert.match((await get("/shop")).body, /Count the shelf/);
+  await post("/shop/checked/1");
+  assert.doesNotMatch((await get("/shop")).body, /Count the shelf/);
+});
+
+test("a short password keeps the page off", () => {
+  assert.equal(shopPassword({ SHOP_PAGE_PASSWORD: "short" }), undefined);
+  assert.equal(shopPassword({ SHOP_PAGE_PASSWORD: ` ${PASSWORD} ` }), PASSWORD);
+});

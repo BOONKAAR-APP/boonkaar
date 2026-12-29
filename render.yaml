@@ -25,6 +25,9 @@ services:
         sync: false
       - key: SHOPIFY_CLIENT_SECRET
         sync: false
+      - key: SHOP_PAGE_PASSWORD
+        sync: false
+      # Not used yet. The owner is keeping WhatsApp for later.
       - key: WHATSAPP_TOKEN
         sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID

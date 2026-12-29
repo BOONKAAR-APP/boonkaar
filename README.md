@@ -10,6 +10,7 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | `src/orders.ts` | What each order, cancellation or return does to the stock |
 | `src/worker.ts` | Sends stock changes to Shopify and tries again if it is down |
 | `src/compare.ts` | Checks that the website and the stock register agree |
+| `src/shop-page.ts` | The owner's private phone page for shop sales and new stock |
 | `src/whatsapp.ts`, `src/whatsapp-webhook.ts` | Sends to and receives from the owner's WhatsApp |
 | `src/understand.ts` | Reads what a message asks for, by fixed rules |
 | `src/assistant.ts` | Answers the owner and asks for a Yes before changing stock |

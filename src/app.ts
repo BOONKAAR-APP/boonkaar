@@ -3,6 +3,7 @@ import type pg from "pg";
 import { stockCheck } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
+import { registerShopPage, type ShopPageOptions } from "./shop-page.js";
 import { registerWhatsAppWebhook, type WhatsAppWebhookOptions } from "./whatsapp-webhook.js";
 
 const SHOPIFY_CHECK_EVERY_MS = 60_000;
@@ -27,6 +28,8 @@ interface AppOptions {
   shopify?: Shopify;
   /** Left out until stock sync is switched on. */
   webhook?: WebhookOptions;
+  /** Left out until the owner has chosen a password for it. */
+  shopPage?: ShopPageOptions;
   /** Left out until the WhatsApp keys have been added. */
   whatsApp?: WhatsAppWebhookOptions;
   /** How adding each approved listing went, by product code. Filled in while the app runs. */
@@ -58,6 +61,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   app.get("/status", async (request) => {
     const { shopify } = options;
     const rest = {
+      shopPage: options.shopPage ? "on" : "needs_password",
       whatsApp: options.whatsApp ? "keys_added" : "not_set_up",
       stockSync: options.webhook ? "on" : "off",
       listings: Object.fromEntries(options.listings ?? []),
@@ -93,6 +97,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   });
 
   if (options.webhook) registerShopifyWebhook(app, pool, options.webhook);
+  if (options.shopPage) registerShopPage(app, pool, options.shopPage);
   if (options.whatsApp) registerWhatsAppWebhook(app, pool, options.whatsApp);
 
   return app;
