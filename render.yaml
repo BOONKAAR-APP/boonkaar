@@ -17,6 +17,9 @@ services:
           property: connectionString
       - key: SHOPIFY_STORE
         value: hug0av-9d
+      # The owner approved stock sync on 2026-12-29. Any other value switches it off.
+      - key: STOCK_SYNC
+        value: "on"
       # Typed in by hand on Render's Environment page, never saved here.
       - key: SHOPIFY_CLIENT_ID
         sync: false

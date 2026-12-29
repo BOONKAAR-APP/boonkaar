@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import { buildApp } from "../src/app.js";
-import { compareCounts } from "../src/compare.js";
+import { compareCounts, stockCheck } from "../src/compare.js";
 import { recordStock, undoMovement } from "../src/stock.js";
 import { Shopify } from "../src/shopify.js";
 import { runDueJobs } from "../src/worker.js";
@@ -265,6 +265,15 @@ test("the comparison finds a lasting difference, tells the owner once and correc
   assert.equal((await alerts()).length, 1);
   assert.equal((await ledger()).L, 4);
   assert.equal(store.counts.get("item-L"), 3);
+});
+
+test("the status check says when changes are waiting, when counts match and when they differ", async () => {
+  await send("orders/create", order([11, "BK-001-M", 1]), "w1");
+  assert.equal(await stockCheck(pool, store.shopify), "changes_waiting");
+  await work();
+  assert.equal(await stockCheck(pool, store.shopify), "counts_differ", "the website has not taken the piece off");
+  store.counts.set("item-M", 7);
+  assert.equal(await stockCheck(pool, store.shopify), "counts_match");
 });
 
 test("the comparison ignores changes on their way and differences that settle", async () => {

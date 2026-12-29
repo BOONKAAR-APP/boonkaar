@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { stockCheck } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
 
@@ -29,6 +30,8 @@ interface AppOptions {
   listings?: ReadonlyMap<string, string>;
   /** The same for each website category, by handle. */
   categories?: ReadonlyMap<string, string>;
+  /** Whether Shopify agreed to send order alerts. Only used while stock sync is on. */
+  orderAlerts?: () => string;
 }
 
 export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstance {
@@ -47,6 +50,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   });
 
   // Anyone can open this, so it says only whether things work. Details go to the log.
+  let lastStockCheck: { at: number; result: Promise<string> } | undefined;
   let lastCheck: { at: number; result: Promise<string> } | undefined;
   app.get("/status", async (request) => {
     const { shopify } = options;
@@ -56,6 +60,17 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       categories: Object.fromEntries(options.categories ?? []),
     };
     if (!shopify) return { shopify: "not_set_up", ...rest };
+    if (options.webhook && (!lastStockCheck || Date.now() - lastStockCheck.at > SHOPIFY_CHECK_EVERY_MS)) {
+      const result = stockCheck(pool, shopify).catch((error: unknown) => {
+        request.log.error(error, "Stock check failed");
+        return "failed";
+      });
+      lastStockCheck = { at: Date.now(), result };
+    }
+    const sync = options.webhook && {
+      orderAlerts: options.orderAlerts?.() ?? "unknown",
+      stock: await lastStockCheck?.result,
+    };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(
         ({ missingScopes }) => {
@@ -70,7 +85,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       );
       lastCheck = { at: Date.now(), result };
     }
-    return { shopify: await lastCheck.result, ...rest };
+    return { shopify: await lastCheck.result, ...rest, ...sync };
   });
 
   if (options.webhook) registerShopifyWebhook(app, pool, options.webhook);

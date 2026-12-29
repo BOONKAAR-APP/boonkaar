@@ -16,11 +16,13 @@ if (syncOn && !shopify) throw new Error("STOCK_SYNC is on, but the Shopify keys 
 const worker = syncOn && shopify ? startWorker(pool, shopify) : undefined;
 const listings = new Map<string, string>();
 const categories = new Map<string, string>();
+let orderAlerts = "setting_up";
 const app = buildApp(pool, {
   logger: true,
   shopify,
   listings,
   categories,
+  orderAlerts: () => orderAlerts,
   webhook: worker && settings && {
     secret: settings.clientSecret,
     store: settings.store,
@@ -41,11 +43,18 @@ await app.listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 3000) });
 if (worker && shopify) {
   // Render sets this to the app's own public address.
   const address = process.env.RENDER_EXTERNAL_URL;
-  if (!address) app.log.error("RENDER_EXTERNAL_URL is missing, so Shopify cannot send alerts");
-  else {
+  if (!address) {
+    orderAlerts = "failed";
+    app.log.error("RENDER_EXTERNAL_URL is missing, so Shopify cannot send alerts");
+  } else {
     shopify.subscribeToOrders(address + WEBHOOK_PATH).then(
-      () => app.log.info("Shopify order alerts are set up"),
-      (error: unknown) => app.log.error(error, "Shopify order alerts could not be set up"),
+      () => {
+        orderAlerts = "on";
+      },
+      (error: unknown) => {
+        orderAlerts = "failed";
+        app.log.error(error, "Shopify order alerts could not be set up");
+      },
     );
   }
 }

@@ -26,6 +26,16 @@ async function findDifferences(pool: pg.Pool, shopify: Shopify): Promise<Differe
   });
 }
 
+/** A quick look for the public status page, so it gives no codes, counts or order numbers. */
+export async function stockCheck(pool: pg.Pool, shopify: Shopify): Promise<string> {
+  const { rows } = await pool.query<{ waiting: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM incoming_events WHERE done_at IS NULL)
+         OR EXISTS (SELECT 1 FROM shopify_pushes WHERE done_at IS NULL) AS waiting`,
+  );
+  if (rows[0]!.waiting) return "changes_waiting";
+  return (await findDifferences(pool, shopify)).length ? "counts_differ" : "counts_match";
+}
+
 /**
  * Tells the owner about sizes whose counts differ, at most once a day for each.
  * It never corrects a count itself: the owner decides after looking at the shelf.
