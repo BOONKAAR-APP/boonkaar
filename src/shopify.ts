@@ -16,6 +16,8 @@ export const REQUIRED_SCOPES = [
   "write_files",
   "read_publications",
   "write_publications",
+  "write_content",
+  "write_legal_policies",
 ] as const;
 
 export interface ShopifySettings {
@@ -345,6 +347,49 @@ export class Shopify {
     return collection
       ? { id: collection.id, onWebsite: collection.onWebsite, products: collection.productsCount?.count ?? 0 }
       : undefined;
+  }
+
+  async readPage(handle: string): Promise<{ id: string; body: string } | undefined> {
+    const { pages } = await this.query<{ pages: { nodes: { id: string; handle: string; body: string }[] } }>(
+      "query Page($search: String!) { pages(first: 10, query: $search) { nodes { id handle body } } }",
+      { search: `handle:${handle}` },
+    );
+    return pages.nodes.find((p) => p.handle === handle);
+  }
+
+  /** Adds a page to the website, or changes the one that has this handle. */
+  async savePage(page: { handle: string; title: string }, body: string): Promise<void> {
+    const saved = await this.readPage(page.handle);
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      saved
+        ? `mutation ChangePage($id: ID!, $page: PageUpdateInput!) {
+             result: pageUpdate(id: $id, page: $page) { userErrors { field message } }
+           }`
+        : `mutation AddPage($page: PageCreateInput!) {
+             result: pageCreate(page: $page) { userErrors { field message } }
+           }`,
+      saved
+        ? { id: saved.id, page: { title: page.title, body } }
+        : { page: { title: page.title, handle: page.handle, body, isPublished: true } },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
+  async readPolicy(type: string): Promise<string | undefined> {
+    const { shop } = await this.query<{ shop: { shopPolicies: { type: string; body: string }[] } }>(
+      "query Policies { shop { shopPolicies { type body } } }",
+    );
+    return shop.shopPolicies.find((p) => p.type === type)?.body;
+  }
+
+  async savePolicy(type: string, body: string): Promise<void> {
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation SavePolicy($shopPolicy: ShopPolicyInput!) {
+         result: shopPolicyUpdate(shopPolicy: $shopPolicy) { userErrors { field message } }
+       }`,
+      { shopPolicy: { type, body } },
+    );
+    throwUserErrors(result.userErrors);
   }
 
   /** Takes a product out of draft. It appears wherever it has been put, such as the website. */

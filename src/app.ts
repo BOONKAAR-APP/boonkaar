@@ -36,6 +36,8 @@ interface AppOptions {
   listings?: ReadonlyMap<string, string>;
   /** The same for each website category, by handle. */
   categories?: ReadonlyMap<string, string>;
+  /** The same for each information page, by name. */
+  pages?: ReadonlyMap<string, string>;
   /** Whether Shopify agreed to send order alerts. Only used while stock sync is on. */
   orderAlerts?: () => string;
 }
@@ -66,6 +68,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       stockSync: options.webhook ? "on" : "off",
       listings: Object.fromEntries(options.listings ?? []),
       categories: Object.fromEntries(options.categories ?? []),
+      pages: Object.fromEntries(options.pages ?? []),
     };
     if (!shopify) return { shopify: "not_set_up", ...rest };
     if (options.webhook && (!lastStockCheck || Date.now() - lastStockCheck.at > SHOPIFY_CHECK_EVERY_MS)) {

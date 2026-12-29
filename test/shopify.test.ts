@@ -109,7 +109,7 @@ test("the status address reports each state and does not call Shopify every time
   const { calls, shopify } = fakeShopify(() => shop(REQUIRED_SCOPES));
   const app = buildApp(pool, { shopify });
   for (let i = 0; i < 3; i++) {
-    assert.deepEqual((await app.inject("/status")).json(), { shopify: "connected", shopPage: "needs_password", whatsApp: "not_set_up", stockSync: "off", listings: {}, categories: {} });
+    assert.deepEqual((await app.inject("/status")).json(), { shopify: "connected", shopPage: "needs_password", whatsApp: "not_set_up", stockSync: "off", listings: {}, categories: {}, pages: {} });
   }
   assert.deepEqual(calls, ["token", "query"]);
 });

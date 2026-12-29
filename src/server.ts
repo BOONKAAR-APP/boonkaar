@@ -4,6 +4,7 @@ import { createPool } from "./db.js";
 import { readListings, syncListing } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
+import { readSitePage, SITE_PAGES, syncSitePage } from "./site-pages.js";
 import { shopPassword } from "./shop-page.js";
 import { WhatsApp, whatsAppSettings } from "./whatsapp.js";
 import { startWorker } from "./worker.js";
@@ -22,14 +23,17 @@ const worker = syncOn && shopify
   : undefined;
 const listings = new Map<string, string>();
 const categories = new Map<string, string>();
-const ORDER_ALERTS_RETRY_MS = 60_000;
+const pages = new Map<string, string>();
+const PERMISSION_RETRY_MS = 60_000;
 let orderAlerts = "setting_up";
 let retry: NodeJS.Timeout | undefined;
+let pagesRetry: NodeJS.Timeout | undefined;
 const app = buildApp(pool, {
   logger: true,
   shopify,
   listings,
   categories,
+  pages,
   orderAlerts: () => orderAlerts,
   // Shop sales change the website count, so these work only while stock sync is on.
   shopPage: worker && password ? { password, onChanged: worker.wake } : undefined,
@@ -42,6 +46,7 @@ const app = buildApp(pool, {
 });
 app.addHook("onClose", async () => {
   clearTimeout(retry);
+  clearTimeout(pagesRetry);
   await worker?.stop();
   await pool.end();
 });
@@ -71,7 +76,7 @@ if (worker && shopify) {
           : /not approved|denied|permission/i.test(reason) ? "other_permission_needed" : "failed";
         shopify.renewToken();
         app.log.error(error, "Shopify order alerts could not be set up");
-        retry = setTimeout(setUp, ORDER_ALERTS_RETRY_MS);
+        retry = setTimeout(setUp, PERMISSION_RETRY_MS);
       }
     };
     void setUp();
@@ -115,4 +120,35 @@ if (shopify) {
       categories.set(category.handle, "failed");
     }
   }
+}
+
+if (shopify) {
+  const PAGE_PERMISSIONS = ["write_content", "write_legal_policies"];
+  const setUpPages = async () => {
+    try {
+      const { missingScopes } = await shopify.checkConnection();
+      const allowed = !missingScopes.some((s) => PAGE_PERMISSIONS.includes(s));
+      for (const page of SITE_PAGES) {
+        // A page's words are saved in this folder only after the owner has approved them.
+        const body = await readSitePage("pages", page);
+        if (!body) pages.set(page.name, "waiting_for_approval");
+        else if (!allowed) pages.set(page.name, "permission_needed");
+        else {
+          try {
+            await syncSitePage(pool, shopify, page, body);
+            pages.set(page.name, "on_website");
+          } catch (error) {
+            app.log.error(error, `The page ${page.name} could not be written`);
+            pages.set(page.name, "failed");
+          }
+        }
+      }
+      if (allowed) return;
+    } catch (error) {
+      app.log.error(error, "The information pages could not be checked");
+    }
+    shopify.renewToken();
+    pagesRetry = setTimeout(setUpPages, PERMISSION_RETRY_MS);
+  };
+  await setUpPages();
 }
