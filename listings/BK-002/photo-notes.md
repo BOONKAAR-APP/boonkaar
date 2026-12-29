@@ -5,3 +5,5 @@ Status: probably AI-made. The original has a four-point star, like an AI tool's 
 Arjun gave the price (1500) and approved adding the set as a hidden draft on 2026-12-29, after being told the photo was probably AI-made. Publishing is not approved yet. The fabric is not confirmed, so the listing does not name it.
 
 Pictures 1 to 4 are crops of the original, enlarged and lightly sharpened. No AI, and no colour or pattern change. The crops leave out the star.
+
+Arjun confirmed on 2026-12-29 that the real pieces have the same colours, pattern and dupatta border as these pictures. This is not approval to publish.
