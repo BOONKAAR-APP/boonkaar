@@ -1,8 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
+import { answerOwner, sendAlerts } from "./assistant.js";
 import { compareCounts } from "./compare.js";
 import { handleShopifyEvent, raiseAlert } from "./orders.js";
 import type { Shopify } from "./shopify.js";
+import type { OwnerMessage } from "./whatsapp-webhook.js";
+import type { WhatsApp } from "./whatsapp.js";
 
 const CHECK_EVERY_MS = 30_000;
 const COMPARE_EVERY_MS = 6 * 60 * 60_000;
@@ -18,17 +21,19 @@ export interface Worker {
 }
 
 interface Job {
-  table: "incoming_events" | "shopify_pushes";
+  table: "incoming_events" | "shopify_pushes" | "whatsapp_messages";
   id: string;
   problem: string;
   run: () => Promise<void>;
 }
 
 /** Works through everything that is due. Each job is safe to repeat if it is interrupted. */
-export async function runDueJobs(pool: pg.Pool, shopify: Shopify): Promise<void> {
+export async function runDueJobs(pool: pg.Pool, shopify: Shopify, whatsApp?: WhatsApp): Promise<void> {
+  if (whatsApp) await runAll(pool, await dueMessages(pool, whatsApp));
   await runAll(pool, await dueEvents(pool));
   // Read only now, because the alerts above can add stock changes to send.
   await runAll(pool, await duePushes(pool, shopify));
+  if (whatsApp) await sendAlerts(pool, whatsApp);
 }
 
 async function runAll(pool: pg.Pool, jobs: Job[]): Promise<void> {
@@ -54,7 +59,7 @@ async function runAll(pool: pg.Pool, jobs: Job[]): Promise<void> {
   }
 }
 
-export function startWorker(pool: pg.Pool, shopify: Shopify): Worker {
+export function startWorker(pool: pg.Pool, shopify: Shopify, whatsApp?: WhatsApp): Worker {
   let running: Promise<void> | undefined;
   let again = false;
   const wake = () => {
@@ -65,7 +70,7 @@ export function startWorker(pool: pg.Pool, shopify: Shopify): Worker {
     running = (async () => {
       do {
         again = false;
-        await runDueJobs(pool, shopify);
+        await runDueJobs(pool, shopify, whatsApp);
       } while (again);
     })()
       .catch((error: unknown) => console.error("Background work stopped early:", error))
@@ -103,6 +108,19 @@ export function startWorker(pool: pg.Pool, shopify: Shopify): Worker {
       await Promise.all([running, comparing]);
     },
   };
+}
+
+async function dueMessages(pool: pg.Pool, whatsApp: WhatsApp): Promise<Job[]> {
+  const { rows } = await pool.query<{ id: string; message: OwnerMessage }>(
+    `SELECT id, message FROM whatsapp_messages
+     WHERE done_at IS NULL AND next_attempt_at <= now() ORDER BY id LIMIT ${BATCH}`,
+  );
+  return rows.map(({ id, message }) => ({
+    table: "whatsapp_messages",
+    id,
+    problem: "I could not answer one of your WhatsApp messages. Please send it again.",
+    run: () => answerOwner(pool, whatsApp, message),
+  }));
 }
 
 async function dueEvents(pool: pg.Pool): Promise<Job[]> {

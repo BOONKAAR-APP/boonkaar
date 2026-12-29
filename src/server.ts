@@ -4,6 +4,7 @@ import { createPool } from "./db.js";
 import { readListings, syncListing } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
+import { WhatsApp, whatsAppSettings } from "./whatsapp.js";
 import { startWorker } from "./worker.js";
 
 const pool = createPool();
@@ -13,7 +14,10 @@ const shopify = settings && new Shopify(settings);
 const syncOn = process.env.STOCK_SYNC === "on";
 if (syncOn && !shopify) throw new Error("STOCK_SYNC is on, but the Shopify keys are missing");
 
-const worker = syncOn && shopify ? startWorker(pool, shopify) : undefined;
+const whatsApp = whatsAppSettings();
+const worker = syncOn && shopify
+  ? startWorker(pool, shopify, whatsApp && new WhatsApp(whatsApp))
+  : undefined;
 const listings = new Map<string, string>();
 const categories = new Map<string, string>();
 const ORDER_ALERTS_RETRY_MS = 60_000;
@@ -25,6 +29,8 @@ const app = buildApp(pool, {
   listings,
   categories,
   orderAlerts: () => orderAlerts,
+  // Shop sales change the website count, so messages are read only while stock sync is on.
+  whatsApp: worker && whatsApp && { settings: whatsApp, onSaved: worker.wake },
   webhook: worker && settings && {
     secret: settings.clientSecret,
     store: settings.store,

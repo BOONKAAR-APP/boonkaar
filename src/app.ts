@@ -1,8 +1,9 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
-import { stockCheck, testOrderReport } from "./compare.js";
+import { stockCheck } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
+import { registerWhatsAppWebhook, type WhatsAppWebhookOptions } from "./whatsapp-webhook.js";
 
 const SHOPIFY_CHECK_EVERY_MS = 60_000;
 
@@ -26,6 +27,8 @@ interface AppOptions {
   shopify?: Shopify;
   /** Left out until stock sync is switched on. */
   webhook?: WebhookOptions;
+  /** Left out until the WhatsApp keys have been added. */
+  whatsApp?: WhatsAppWebhookOptions;
   /** How adding each approved listing went, by product code. Filled in while the app runs. */
   listings?: ReadonlyMap<string, string>;
   /** The same for each website category, by handle. */
@@ -55,6 +58,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   app.get("/status", async (request) => {
     const { shopify } = options;
     const rest = {
+      whatsApp: options.whatsApp ? "keys_added" : "not_set_up",
       stockSync: options.webhook ? "on" : "off",
       listings: Object.fromEntries(options.listings ?? []),
       categories: Object.fromEntries(options.categories ?? []),
@@ -70,8 +74,6 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
     const sync = options.webhook && {
       orderAlerts: options.orderAlerts?.() ?? "unknown",
       stock: await lastStockCheck?.result,
-      // Remove before the store opens.
-      testOrder: await testOrderReport(pool),
     };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(
@@ -91,6 +93,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   });
 
   if (options.webhook) registerShopifyWebhook(app, pool, options.webhook);
+  if (options.whatsApp) registerWhatsAppWebhook(app, pool, options.whatsApp);
 
   return app;
 }

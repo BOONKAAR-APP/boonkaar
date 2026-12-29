@@ -83,7 +83,7 @@ const write = (l: object, name = "BK-001") => writeFile(join(root, name, "listin
 before(async () => { pool = await freshDatabase(); });
 after(async () => { await pool.end(); await rm(root, { recursive: true }); });
 beforeEach(async () => {
-  await pool.query("TRUNCATE products, variants, stock_levels, stock_movements, shopify_pushes RESTART IDENTITY");
+  await pool.query("TRUNCATE products, variants, stock_levels, stock_movements, shopify_pushes RESTART IDENTITY CASCADE");
   root = await mkdtemp(join(tmpdir(), "listings-"));
   await mkdir(join(root, "BK-001"));
   await write(listing);

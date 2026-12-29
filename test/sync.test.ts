@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import { buildApp } from "../src/app.js";
-import { compareCounts, stockCheck, testOrderReport } from "../src/compare.js";
+import { compareCounts, stockCheck } from "../src/compare.js";
 import { recordStock, undoMovement } from "../src/stock.js";
 import { Shopify } from "../src/shopify.js";
 import { runDueJobs } from "../src/worker.js";
@@ -61,7 +61,7 @@ after(() => pool.end());
 beforeEach(async () => {
   await pool.query(
     `TRUNCATE products, variants, stock_levels, stock_movements, incoming_events,
-       shopify_pushes, alerts RESTART IDENTITY`,
+       shopify_pushes, alerts RESTART IDENTITY CASCADE`,
   );
   await pool.query("INSERT INTO products (code, name) VALUES ('BK-001', 'Kurti')");
   await pool.query(
@@ -274,7 +274,6 @@ test("the status check says when changes are waiting, when counts match and when
   assert.equal(await stockCheck(pool, store.shopify), "counts_differ", "the website has not taken the piece off");
   store.counts.set("item-M", 7);
   assert.equal(await stockCheck(pool, store.shopify), "counts_match");
-  assert.deepEqual(await testOrderReport(pool), ["online_sale BK-001-M -1, left 7"]);
 });
 
 test("the comparison ignores changes on their way and differences that settle", async () => {

@@ -13,7 +13,7 @@ before(async () => {
 after(() => pool.end());
 
 beforeEach(async () => {
-  await pool.query("TRUNCATE products, variants, stock_levels, stock_movements, shopify_pushes RESTART IDENTITY");
+  await pool.query("TRUNCATE products, variants, stock_levels, stock_movements, shopify_pushes RESTART IDENTITY CASCADE");
   await pool.query("INSERT INTO products (code, name) VALUES ('BK-001', 'Sambalpuri Kurti')");
   await pool.query(
     `INSERT INTO variants (product_id, sku, size)
