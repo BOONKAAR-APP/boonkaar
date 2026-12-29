@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
-import { stockCheck } from "./compare.js";
+import { stockCheck, testOrderReport } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
 
@@ -70,6 +70,8 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
     const sync = options.webhook && {
       orderAlerts: options.orderAlerts?.() ?? "unknown",
       stock: await lastStockCheck?.result,
+      // Remove before the store opens.
+      testOrder: await testOrderReport(pool),
     };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(

@@ -36,6 +36,16 @@ export async function stockCheck(pool: pg.Pool, shopify: Shopify): Promise<strin
   return (await findDifferences(pool, shopify)).length ? "counts_differ" : "counts_match";
 }
 
+/** For the test order only: the last online changes and what the register then holds. */
+export async function testOrderReport(pool: pg.Pool): Promise<string[]> {
+  const { rows } = await pool.query<{ line: string }>(
+    `SELECT m.source || ' ' || v.sku || ' ' || m.change || ', left ' || s.available AS line
+     FROM stock_movements m JOIN variants v ON v.id = m.variant_id JOIN stock_levels s ON s.variant_id = v.id
+     WHERE m.source IN ('online_sale', 'online_cancel') ORDER BY m.id DESC LIMIT 5`,
+  );
+  return rows.map((r) => r.line);
+}
+
 /**
  * Tells the owner about sizes whose counts differ, at most once a day for each.
  * It never corrects a count itself: the owner decides after looking at the shelf.
