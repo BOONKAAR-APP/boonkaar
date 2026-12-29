@@ -1,5 +1,7 @@
 const API_VERSION = "2026-10";
 const TIMEOUT_MS = 15_000;
+/** What Shopify calls the website among its sales channels. */
+export const WEBSITE = "Online Store";
 /** Shopify tokens last 24 hours. Renew a little early so none expires mid-request. */
 const RENEW_EARLY_MS = 5 * 60_000;
 
@@ -64,7 +66,10 @@ export interface Draft {
 }
 
 export interface SavedProduct {
+  id: string;
   status: string;
+  /** The sales channels it has been put on. It shows there only while its status is ACTIVE. */
+  channels: string[];
   variants: { sku: string; price: string; pieces: number; tracked: boolean }[];
   /** Shopify's state for each photo: READY once it can be shown. */
   photos: string[];
@@ -247,7 +252,9 @@ export class Shopify {
   async readProduct(handle: string): Promise<SavedProduct | undefined> {
     const { product } = await this.query<{
       product: {
+        id: string;
         status: string;
+        channels: { nodes: { publication: { name: string } }[] };
         variants: {
           nodes: { sku: string; price: string; inventoryQuantity: number; inventoryItem: { tracked: boolean } }[];
         };
@@ -256,7 +263,9 @@ export class Shopify {
     }>(
       `query Saved($identifier: ProductIdentifierInput!) {
          product: productByIdentifier(identifier: $identifier) {
+           id
            status
+           channels: resourcePublicationsV2(first: 50, onlyPublished: false) { nodes { publication { name } } }
            variants(first: 100) { nodes { sku price inventoryQuantity inventoryItem { tracked } } }
            media(first: 50) { nodes { status } }
          }
@@ -265,7 +274,9 @@ export class Shopify {
     );
     return product
       ? {
+          id: product.id,
           status: product.status,
+          channels: product.channels.nodes.map((c) => c.publication.name),
           variants: product.variants.nodes.map((v) => ({
             sku: v.sku,
             price: v.price,
@@ -336,6 +347,17 @@ export class Shopify {
       : undefined;
   }
 
+  /** Takes a product out of draft. It appears wherever it has been put, such as the website. */
+  async activate(id: string): Promise<void> {
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation Activate($product: ProductUpdateInput!) {
+         result: productUpdate(product: $product) { userErrors { field message } }
+       }`,
+      { product: { id, status: "ACTIVE" } },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
   /** Lets a product or category appear on the website. */
   async putOnWebsite(id: string): Promise<void> {
     const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
@@ -352,7 +374,7 @@ export class Shopify {
       const { publications } = await this.query<{
         publications: { nodes: { id: string; name: string }[] };
       }>("{ publications(first: 50) { nodes { id name } } }");
-      const website = publications.nodes.find((p) => p.name === "Online Store");
+      const website = publications.nodes.find((p) => p.name === WEBSITE);
       if (!website) throw new ShopifyError("The Online Store sales channel was not found");
       this.#websiteId = website.id;
     }

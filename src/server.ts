@@ -1,7 +1,7 @@
 import { buildApp } from "./app.js";
 import { CATEGORIES, ensureCategory } from "./categories.js";
 import { createPool } from "./db.js";
-import { addAsDraft, readListings } from "./listings.js";
+import { readListings, syncListing } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
 import { startWorker } from "./worker.js";
@@ -50,6 +50,13 @@ if (worker && shopify) {
   }
 }
 
+const websiteLocked = shopify
+  ? await shopify.websiteIsLocked().catch((error: unknown) => {
+      app.log.error(error, "Could not tell whether the website is locked");
+      return false;
+    })
+  : false;
+
 // A listing is saved in this folder only after the owner has approved it.
 if (shopify) {
   try {
@@ -57,9 +64,9 @@ if (shopify) {
       const { code } = entry.listing;
       listings.set(code, "adding");
       try {
-        const problems = await addAsDraft(pool, shopify, entry);
-        if (problems.length) app.log.error({ code, problems }, "The draft in Shopify is not right");
-        listings.set(code, problems.length ? "needs_checking" : "hidden_draft_checked");
+        const { state, problems } = await syncListing(pool, shopify, entry, websiteLocked);
+        if (problems.length) app.log.error({ code, problems }, "The product in Shopify is not right");
+        listings.set(code, state);
       } catch (error) {
         app.log.error(error, `Listing ${code} could not be added`);
         listings.set(code, "failed");
@@ -71,13 +78,9 @@ if (shopify) {
 }
 
 if (shopify) {
-  const locked = await shopify.websiteIsLocked().catch((error: unknown) => {
-    app.log.error(error, "Could not tell whether the website is locked");
-    return false;
-  });
   for (const category of CATEGORIES) {
     try {
-      const { onWebsite, products } = await ensureCategory(shopify, category, locked);
+      const { onWebsite, products } = await ensureCategory(shopify, category, websiteLocked);
       categories.set(category.handle, `${onWebsite ? "on_website" : "hidden"}, products: ${products}`);
     } catch (error) {
       app.log.error(error, `Category ${category.handle} could not be added`);

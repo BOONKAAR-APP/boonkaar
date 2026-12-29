@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
-import { addAsDraft, type Listing, readListings } from "../src/listings.js";
+import { addAsDraft, type Listing, readListings, syncListing } from "../src/listings.js";
 import { recordStock } from "../src/stock.js";
 import { Shopify } from "../src/shopify.js";
 import { freshDatabase } from "./database.js";
@@ -22,6 +22,7 @@ let root: string;
 function fakeShopify() {
   const state = {
     products: new Map<string, any>(), saves: 0, uploads: [] as string[], loseNextSave: false, notReady: 1,
+    channels: [] as string[],
   };
   const shopify = new Shopify({ store: "s", clientId: "id", clientSecret: "x" }, (async (url: string, init: RequestInit) => {
     const json = (data: unknown) => new Response(JSON.stringify({ data }));
@@ -51,9 +52,22 @@ function fakeShopify() {
       return json({ result: { userErrors: [], product: { variants: { nodes:
         v.input.variants.map((x: any) => ({ sku: x.sku, inventoryItem: { id: `item-${x.sku}` } })) } } } });
     }
+    if (query.startsWith("{ publications")) {
+      return json({ publications: { nodes: [{ id: "shop", name: "Shop" }, { id: "web", name: "Online Store" }] } });
+    }
+    if (query.startsWith("mutation PutOnWebsite")) {
+      assert.deepEqual(v, { id: "kurti-set-bk-001", input: [{ publicationId: "web" }] });
+      state.channels.push("Online Store");
+      return json({ result: { userErrors: [] } });
+    }
+    if (query.startsWith("mutation Activate")) {
+      state.products.get(v.product.id).status = v.product.status;
+      return json({ result: { userErrors: [] } });
+    }
     const p = state.products.get(v.identifier.handle);
     const photo = state.notReady-- > 0 ? "PROCESSING" : "READY";
     return json({ product: p ? {
+      id: v.identifier.handle, channels: { nodes: state.channels.map((name) => ({ publication: { name } })) },
       status: p.status, media: { nodes: p.files.map(() => ({ status: photo })) },
       variants: { nodes: p.variants.map((x: any) => ({
         sku: x.sku, price: `${x.price}.00`, inventoryQuantity: x.inventoryQuantities[0].quantity, inventoryItem: x.inventoryItem,
@@ -114,6 +128,39 @@ test("a wrong draft is reported, not changed", async () => {
   Object.assign(state.products.get("kurti-set-bk-001"), { status: "ACTIVE" });
   assert.deepEqual(await addAsDraft(pool, shopify, await entry(), noWait), ["status is ACTIVE"]);
   assert.equal(state.saves, 1);
+});
+
+test("a product is shown on the locked website only once the owner has approved it", async () => {
+  const { state, shopify } = fakeShopify();
+  const product = () => state.products.get("kurti-set-bk-001");
+  const sync = async (locked = true) => (await syncListing(pool, shopify, await entry(), locked, noWait)).state;
+  assert.equal(await sync(), "hidden_draft_checked");
+  await write({ ...listing, showOnWebsite: true });
+  assert.equal(await sync(false), "hidden_draft_checked", "customers could already open the website");
+  assert.equal(product().status, "DRAFT");
+  assert.equal(await sync(), "on_website");
+  assert.equal(product().status, "ACTIVE");
+  assert.deepEqual(state.channels, ["Online Store"]);
+  assert.equal(await sync(false), "on_website", "a restart after opening the store changes nothing");
+});
+
+test("a product the owner hides again stays hidden after a restart", async () => {
+  const { state, shopify } = fakeShopify();
+  await write({ ...listing, showOnWebsite: true });
+  const sync = async () => (await syncListing(pool, shopify, await entry(), true, noWait)).state;
+  await sync();
+  state.products.get("kurti-set-bk-001").status = "DRAFT";
+  assert.equal(await sync(), "hidden_by_owner");
+  assert.equal(state.products.get("kurti-set-bk-001").status, "DRAFT");
+});
+
+test("a product that would also show outside the website stays a draft", async () => {
+  const { state, shopify } = fakeShopify();
+  state.channels.push("Shop");
+  await write({ ...listing, showOnWebsite: true });
+  const { state: result, problems } = await syncListing(pool, shopify, await entry(), true, noWait);
+  assert.deepEqual([result, problems], ["needs_checking", ["it would also show on Shop"]]);
+  assert.equal(state.products.get("kurti-set-bk-001").status, "DRAFT");
 });
 
 test("mistakes in a listing file are refused", async () => {

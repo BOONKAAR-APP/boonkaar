@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
 import { inTransaction } from "./db.js";
 import { recordStock } from "./stock.js";
-import type { Shopify } from "./shopify.js";
+import { type SavedProduct, type Shopify, WEBSITE } from "./shopify.js";
 
 /** A product the owner has approved, saved as `listings/<code>/listing.json` beside its photos. */
 export interface Listing {
@@ -19,6 +19,8 @@ export interface Listing {
   price: number;
   sizes: { size: string; pieces: number }[];
   photos: { file: string; alt: string }[];
+  /** True once the owner has approved showing it on the website. */
+  showOnWebsite?: boolean;
 }
 
 export async function readListings(folder: string): Promise<{ listing: Listing; folder: string }[]> {
@@ -50,6 +52,54 @@ function listingProblem(listing: Listing, folderName: string): string | undefine
   }
   if (!listing.photos.length) return "at least one photo is needed";
   return undefined;
+}
+
+/** Adds the listing if it is missing, then shows it on the website if the owner has approved that. */
+export async function syncListing(
+  pool: pg.Pool,
+  shopify: Shopify,
+  entry: { listing: Listing; folder: string },
+  websiteLocked: boolean,
+  waitForPhotos?: () => Promise<unknown>,
+): Promise<{ state: string; problems: string[] }> {
+  const { listing } = entry;
+  const { rows } = await pool.query("SELECT 1 FROM products WHERE code = $1 AND put_on_website_at IS NOT NULL", [
+    listing.code,
+  ]);
+  // From here on the owner decides in Shopify whether it is shown, so it is only reported.
+  if (rows.length) {
+    const saved = await shopify.readProduct(listing.handle);
+    return { state: saved && isOnWebsite(saved) ? "on_website" : "hidden_by_owner", problems: [] };
+  }
+  const markShown = () =>
+    pool.query("UPDATE products SET put_on_website_at = now() WHERE code = $1", [listing.code]);
+  if (listing.showOnWebsite) {
+    // An earlier try may have stopped just before it was marked.
+    const saved = await shopify.readProduct(listing.handle);
+    if (saved && isOnWebsite(saved)) {
+      await markShown();
+      return { state: "on_website", problems: [] };
+    }
+  }
+  const problems = await addAsDraft(pool, shopify, entry, waitForPhotos);
+  if (problems.length) return { state: "needs_checking", problems };
+  if (!listing.showOnWebsite) return { state: "hidden_draft_checked", problems };
+  // Approval so far covers a website that customers cannot open yet.
+  if (!websiteLocked) return { state: "hidden_draft_checked", problems: ["the website is not locked"] };
+
+  const draft = (await shopify.readProduct(listing.handle))!;
+  const elsewhere = draft.channels.filter((c) => c !== WEBSITE);
+  if (elsewhere.length) return { state: "needs_checking", problems: [`it would also show on ${elsewhere.join(", ")}`] };
+  await shopify.putOnWebsite(draft.id);
+  await shopify.activate(draft.id);
+  const saved = await shopify.readProduct(listing.handle);
+  if (!saved || !isOnWebsite(saved)) return { state: "needs_checking", problems: ["it is not on the website"] };
+  await markShown();
+  return { state: "on_website", problems };
+}
+
+function isOnWebsite(product: SavedProduct): boolean {
+  return product.status === "ACTIVE" && product.channels.includes(WEBSITE);
 }
 
 /**

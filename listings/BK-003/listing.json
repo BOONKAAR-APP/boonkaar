@@ -11,6 +11,7 @@
     "Black"
   ],
   "price": 1500,
+  "showOnWebsite": true,
   "sizes": [
     {
       "size": "40",

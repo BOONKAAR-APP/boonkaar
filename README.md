@@ -10,7 +10,7 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | `src/orders.ts` | What each order, cancellation or return does to the stock |
 | `src/worker.ts` | Sends stock changes to Shopify and tries again if it is down |
 | `src/compare.ts` | Checks that the website and the stock register agree |
-| `src/listings.ts` | Adds approved products to Shopify as hidden drafts |
+| `src/listings.ts` | Adds approved products to Shopify as hidden drafts, and shows them once `showOnWebsite` is set |
 | `listings/` | One folder for each product the owner has approved |
 | `src/categories.ts` | The website categories and which product tags fill them |
 | `theme/` | The design of the website, uploaded to Shopify as a ZIP file |

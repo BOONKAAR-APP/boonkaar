@@ -6,6 +6,7 @@
   "productType": "Kurti Set",
   "tags": ["Sambalpuri", "Kurti Set", "Cotton", "Red", "Black"],
   "price": 1499,
+  "showOnWebsite": true,
   "sizes": [
     { "size": "40", "pieces": 3 },
     { "size": "42", "pieces": 2 },
