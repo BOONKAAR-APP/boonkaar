@@ -1,0 +1,18 @@
+{%- doc -%}
+  The address of the sharpest mp4 that is not wider than needed.
+  @param {video} video - the video
+  @param {number} most - the widest size to use
+{%- enddoc -%}
+{%- liquid
+  assign best = 0
+  assign address = ''
+  for source in video.sources
+    if source.format == 'mp4'
+      if address == '' or source.width <= most and source.width > best
+        assign best = source.width
+        assign address = source.url
+      endif
+    endif
+  endfor
+  echo address
+-%}

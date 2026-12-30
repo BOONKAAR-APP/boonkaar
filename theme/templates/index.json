@@ -87,10 +87,15 @@
         "faulty"
       ],
       "settings": {}
+    },
+    "film": {
+      "type": "film",
+      "settings": {}
     }
   },
   "order": [
     "hero",
+    "film",
     "products",
     "categories",
     "our-shop"
