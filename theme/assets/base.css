@@ -46,7 +46,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 .split>img{width:100%}
 
-.film{position:relative;max-width:1240px;margin:clamp(40px,5vw,72px) auto 0}.film video{display:block;width:100%;aspect-ratio:16/9}
+.film{position:relative}.film video{display:block;margin:auto;aspect-ratio:16/9;width:min(100%,(100svh - 116px)*16/9);min-width:min(100%,900px);object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
 .film button{position:absolute;right:16px;bottom:12px;min-height:44px;padding:0 8px;border:0;background:none;color:var(--red);font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .mid{text-align:center}.more{text-align:center;margin-top:40px}.more .button{color:var(--red);min-width:200px}.more .button:hover{color:#fff;background:var(--red)}
 .facts{margin:0;width:100%}.facts div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 20px;padding:16px 0;border-top:1px solid var(--line)}.facts div:last-child{border-bottom:1px solid var(--line)}
@@ -103,7 +103,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px;font-wei
 .foot ul{list-style:none;margin:0;padding:0}.foot li a{display:block;padding:8px 0;text-decoration:none}
 
 @media(max-width:760px){
-.film video{aspect-ratio:9/16}
+.film video{aspect-ratio:9/14.4;mask-image:none}.film button{top:4px;right:8px;bottom:auto}
 .photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-right:calc(-1 * 16px)}.photos>*{flex:0 0 88%;min-width:0;scroll-snap-align:start}
 .split{grid-template-columns:minmax(0,1fr)}
 .pictures{height:96vw;max-height:560px}

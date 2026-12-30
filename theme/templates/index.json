@@ -2,7 +2,9 @@
   "sections": {
     "hero": {
       "type": "hero",
-      "settings": {}
+      "settings": {
+        "pictures": false
+      }
     },
     "products": {
       "type": "products",
@@ -94,8 +96,8 @@
     }
   },
   "order": [
-    "hero",
     "film",
+    "hero",
     "products",
     "categories",
     "our-shop"
