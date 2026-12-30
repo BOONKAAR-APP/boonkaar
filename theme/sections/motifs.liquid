@@ -1,5 +1,6 @@
-<section class="band sand">
-  <div class="intro"><h2>{{ section.settings.heading | escape }}</h2><p>{{ section.settings.text | escape }}</p></div>
+<section class="band">
+  <h2 class="mid">{{ section.settings.heading | escape }}</h2>
+  {%- if section.settings.text != blank -%}<p class="mid">{{ section.settings.text | escape }}</p>{%- endif -%}
   <div class="tiles">
     {%- for block in section.blocks -%}
       <figure {{ block.shopify_attributes }}>
@@ -15,8 +16,8 @@
 {
   "name": "Patterns",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Patterns you will meet again and again" },
-    { "type": "textarea", "id": "text", "label": "Text", "default": "Sambalpuri designs come from temples, nature and daily life in Odisha. These four are among the best known." }
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Familiar patterns" },
+    { "type": "textarea", "id": "text", "label": "Text", "default": "Drawn from temples, nature and daily life in Odisha." }
   ],
   "blocks": [
     {

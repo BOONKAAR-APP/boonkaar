@@ -1,8 +1,8 @@
 <section class="band">
   {%- unless section.settings.hide_title -%}<h1>{{ page.title | escape }}</h1>{%- endunless -%}
-  <div class="rte" style="margin-top: 24px">{{ page.content }}</div>
+  <div class="rte{% if section.settings.hide_title %} mid{% endif %}" style="margin-top: 24px">{{ page.content }}</div>
 </section>
 
 {% schema %}
-{ "name": "Page", "settings": [{ "type": "checkbox", "id": "hide_title", "label": "Hide the title", "default": false }] }
+{ "name": "Page", "settings": [{ "type": "checkbox", "id": "hide_title", "label": "Hide the title and centre the text", "default": false }] }
 {% endschema %}

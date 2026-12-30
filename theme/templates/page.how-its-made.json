@@ -1,6 +1,16 @@
 {
   "sections": {
-    "craft": {
+    "story": {
+      "type": "story",
+      "settings": {}
+    },
+    "about": {
+      "type": "main-page",
+      "settings": {
+        "hide_title": true
+      }
+    },
+    "steps": {
       "type": "craft-steps",
       "blocks": {
         "draw": {
@@ -8,7 +18,7 @@
           "settings": {
             "picture": "1-draw",
             "title": "Draw",
-            "text": "The design is drawn on squared paper. Each square shows which threads will carry the pattern.",
+            "text": "The design is drawn on squared paper.",
             "alt": "Squared paper with a fish drawn in filled squares"
           }
         },
@@ -17,7 +27,7 @@
           "settings": {
             "picture": "2-tie",
             "title": "Tie",
-            "text": "Plain threads are stretched out in small bundles. The parts that must keep their colour are tied up tightly.",
+            "text": "Threads are tied where they must stay pale.",
             "alt": "Pale threads with the fish shape tied up in blue"
           }
         },
@@ -26,7 +36,7 @@
           "settings": {
             "picture": "3-dye",
             "title": "Dye",
-            "text": "The threads go into the dye. Colour cannot get under the ties. For more colours, they are tied and dyed again.",
+            "text": "Colour cannot reach under the ties.",
             "alt": "Threads dyed maroon, with the ties still on"
           }
         },
@@ -35,7 +45,7 @@
           "settings": {
             "picture": "4-open",
             "title": "Open",
-            "text": "When the threads are dry, the ties come off. The pattern is already there, before there is any cloth.",
+            "text": "The ties come off. The pattern is there.",
             "alt": "Loose maroon threads with a pale fish showing across them"
           }
         },
@@ -44,7 +54,7 @@
           "settings": {
             "picture": "5-weave",
             "title": "Weave",
-            "text": "The threads are lined up on the loom and woven. Tiny shifts between them give the pattern its soft edge.",
+            "text": "The threads are woven into cloth.",
             "alt": "Finished maroon cloth with a pale fish and a border"
           }
         }
@@ -102,12 +112,6 @@
       ],
       "settings": {}
     },
-    "about": {
-      "type": "main-page",
-      "settings": {
-        "hide_title": true
-      }
-    },
     "products": {
       "type": "products",
       "settings": {
@@ -117,9 +121,10 @@
     }
   },
   "order": [
-    "craft",
-    "patterns",
+    "story",
     "about",
+    "steps",
+    "patterns",
     "products"
   ]
 }

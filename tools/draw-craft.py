@@ -9,6 +9,7 @@ from pathlib import Path
 
 OUT = Path(__file__).parent.parent / "theme/assets"
 CREAM, MAROON, DARK, SAND, ROPE = "#fbf4ea", "#8a1c2b", "#4a0f1a", "#ead9c3", "#b98a4e"
+PALE = "#f4e9da"
 
 def grid(w, h, inside): return [[bool(inside(x, y)) for x in range(w)] for y in range(h)]
 
@@ -116,39 +117,22 @@ def steps():
     lines = "".join(f"M{n(X0 % C + i * C)} 0V{H}" for i in range(W // C + 1)) + "".join(f"M0 {n(Y0 % C + i * C)}H{W}" for i in range(H // C + 1))
     cells = "".join(f"M{n(X0 + a * C + 1)} {n(Y0 + j * C + 1)}h{n((b - a) * C - 2)}v{C - 2}h{n(-(b - a) * C + 2)}z" for j, row in enumerate(FISH) for a, b in runs(row))
     pencil = f'<g transform="translate(392 238) rotate(38)"><path fill="{ROPE}" d="M0 -9h110v18H0z"/><path fill="#96692f" d="M0 3h110v6H0z"/><path fill="{SAND}" d="M0 -9L-24 0 0 9z"/><path fill="{DARK}" d="M-16 -3L-24 0l8 3z"/></g>'
-    svg("craft-1-draw.svg", W, H, ground("#fffdf8") + f'<path stroke="#d9c7b4" fill="none" d="{lines}"/><path fill="{MAROON}" d="{cells}"/>' + pencil)
-    svg("craft-2-tie.svg", W, H, ground(SAND) + yarn("#fffaf0") + bars("#7a5234") + ties(ROPE, "#7d5626"))
-    svg("craft-3-dye.svg", W, H, ground(SAND) + yarn(MAROON) + bars("#7a5234") + ties(ROPE, "#7d5626"))
-    svg("craft-4-open.svg", W, H, ground(SAND) + yarn(MAROON, 5) + bars("#7a5234") + threads(FISH, X0, Y0, C, "#fffaf0", 1, .42, .62).replace('<path ', f'<path transform="translate(0 {n(C * .19)})" '))
+    svg("craft-1-draw.svg", W, H, ground("#fffdf8") + f'<path stroke="#e8dac8" fill="none" d="{lines}"/><path fill="{MAROON}" d="{cells}"/>' + pencil)
+    svg("craft-2-tie.svg", W, H, ground(PALE) + yarn("#fffaf0") + bars("#c9ac86") + ties(ROPE, "#7d5626"))
+    svg("craft-3-dye.svg", W, H, ground(PALE) + yarn(MAROON) + bars("#c9ac86") + ties(ROPE, "#7d5626"))
+    svg("craft-4-open.svg", W, H, ground(PALE) + yarn(MAROON, 5) + bars("#c9ac86") + threads(FISH, X0, Y0, C, "#fffaf0", 1, .42, .62).replace('<path ', f'<path transform="translate(0 {n(C * .19)})" '))
     warp = "".join(f"M{x} 0V{H}" for x in range(3, W, 6))
-    svg("craft-5-weave.svg", W, H, ground(MAROON) + threads(FISH, X0, Y0, C, "#fffaf0", 3, .4, .94) + border(W, 0, 26) + border(W, H - 26, 26) + f'<path stroke="{DARK}" stroke-opacity=".2" d="{warp}"/>')
-
-def border(w, y, h):
-    s, d = h * .9, []
-    for i in range(int(w // s) + 2):
-        x = i * s
-        for k in range(6):
-            half = s * .36 * (1 - abs(k - 2.5) / 3)
-            d.append(f"M{n(x - half)} {n(y + h * .16 + k * h * .115)}h{n(half * 2)}v{n(h * .1)}h{n(-half * 2)}z")
-    return f'<rect y="{n(y)}" width="{w}" height="{n(h)}" fill="{DARK}"/><path fill="{SAND}" d="{"".join(d)}"/>'
+    svg("craft-5-weave.svg", W, H, ground(MAROON) + threads(FISH, X0, Y0, C, "#fffaf0", 3, .4, .94) + f'<path stroke="{DARK}" stroke-opacity=".2" d="{warp}"/>')
 
 def tile(name, bits, back, front, seed):
     w, h = 400, 500
     cell = 300 / len(bits[0])
     y = (h - len(bits) * cell) / 2
-    warp = "".join(f"M{x} 0V{h}" for x in range(3, w, 6))
-    svg(name, w, h, f'<rect width="{w}" height="{h}" fill="{back}"/>' + threads(bits, 50, y, cell, front, 5, .3, .9, seed)
-        + border(w, 0, 30) + border(w, h - 30, 30) + f'<path stroke="#000" stroke-opacity=".13" d="{warp}"/>')
+    svg(name, w, h, f'<rect width="{w}" height="{h}" fill="{back}"/>' + threads(bits, 50, y, cell, front, 5, .3, .9, seed))
 
-def band():
-    w, h, d = 168, 56, []
-    svg("band.svg", w, h, f'<rect width="{w}" height="{h}" fill="{MAROON}"/><path fill="{SAND}" d="M0 5h{w}v2H0zM0 49h{w}v2H0z"/>'
-        + threads(grid(9, 9, lambda x, y: abs(x - 4) + abs(y - 4) <= 4 and abs(x - 4) + abs(y - 4) != 2), 24, 14, 3.1, CREAM, 2, .3, .9, 5)
-        + threads(grid(9, 9, lambda x, y: x == 4 or y == 4 or abs(x - 4) == abs(y - 4)), 108, 14, 3.1, SAND, 2, .3, .9, 6))
-
-steps(); band()
-tile("kurti.svg", FLOWER, MAROON, CREAM, 11)
-tile("saree.svg", SHELL, SAND, MAROON, 12)
-tile("dupatta.svg", WHEEL, DARK, CREAM, 13)
-tile("jacket.svg", CHECKS, "#fffdf8", DARK, 14)
-tile("motif-fish.svg", FISH + [[False] * 30] * 5 + [r[::-1] for r in FISH], MAROON, CREAM, 15)
+steps()
+tile("kurti.svg", FLOWER, PALE, MAROON, 11)
+tile("saree.svg", SHELL, PALE, MAROON, 12)
+tile("dupatta.svg", WHEEL, PALE, MAROON, 13)
+tile("jacket.svg", CHECKS, PALE, MAROON, 14)
+tile("motif-fish.svg", FISH + [[False] * 30] * 5 + [r[::-1] for r in FISH], PALE, MAROON, 15)

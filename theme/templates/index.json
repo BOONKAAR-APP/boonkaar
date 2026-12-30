@@ -8,62 +8,8 @@
       "type": "products",
       "settings": {}
     },
-    "craft": {
-      "type": "craft-steps",
-      "blocks": {
-        "draw": {
-          "type": "step",
-          "settings": {
-            "picture": "1-draw",
-            "title": "Draw",
-            "text": "The design is drawn on squared paper. Each square shows which threads will carry the pattern.",
-            "alt": "Squared paper with a fish drawn in filled squares"
-          }
-        },
-        "tie": {
-          "type": "step",
-          "settings": {
-            "picture": "2-tie",
-            "title": "Tie",
-            "text": "Plain threads are stretched out in small bundles. The parts that must keep their colour are tied up tightly.",
-            "alt": "Pale threads with the fish shape tied up in blue"
-          }
-        },
-        "dye": {
-          "type": "step",
-          "settings": {
-            "picture": "3-dye",
-            "title": "Dye",
-            "text": "The threads go into the dye. Colour cannot get under the ties. For more colours, they are tied and dyed again.",
-            "alt": "Threads dyed maroon, with the ties still on"
-          }
-        },
-        "open": {
-          "type": "step",
-          "settings": {
-            "picture": "4-open",
-            "title": "Open",
-            "text": "When the threads are dry, the ties come off. The pattern is already there, before there is any cloth.",
-            "alt": "Loose maroon threads with a pale fish showing across them"
-          }
-        },
-        "weave": {
-          "type": "step",
-          "settings": {
-            "picture": "5-weave",
-            "title": "Weave",
-            "text": "The threads are lined up on the loom and woven. Tiny shifts between them give the pattern its soft edge.",
-            "alt": "Finished maroon cloth with a pale fish and a border"
-          }
-        }
-      },
-      "block_order": [
-        "draw",
-        "tie",
-        "dye",
-        "open",
-        "weave"
-      ],
+    "story": {
+      "type": "story",
       "settings": {
         "short": true
       }
@@ -146,15 +92,13 @@
         "size",
         "faulty"
       ],
-      "settings": {
-        "look": "sand"
-      }
+      "settings": {}
     }
   },
   "order": [
     "hero",
     "products",
-    "craft",
+    "story",
     "categories",
     "our-shop"
   ]
