@@ -10,7 +10,7 @@ export type SitePage = { name: string } & (
   /** `template` picks a special layout from the theme, such as the contact form. */
   | { handle: string; title: string; template?: string }
   /** One of Shopify's own policy pages, which checkout links to by itself. */
-  | { policy: "REFUND_POLICY" | "SHIPPING_POLICY" | "TERMS_OF_SERVICE" }
+  | { policy: "REFUND_POLICY" | "SHIPPING_POLICY" | "TERMS_OF_SERVICE" | "CONTACT_INFORMATION" }
 );
 
 /** The theme's footer links to these handles, and to every policy. */
@@ -21,6 +21,7 @@ export const SITE_PAGES: readonly SitePage[] = [
   { name: "returns", policy: "REFUND_POLICY" },
   { name: "delivery", policy: "SHIPPING_POLICY" },
   { name: "terms", policy: "TERMS_OF_SERVICE" },
+  { name: "contact-information", policy: "CONTACT_INFORMATION" },
 ];
 
 /** The words the owner has approved, or undefined while a page is still waiting for approval. */
