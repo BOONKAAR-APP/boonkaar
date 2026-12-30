@@ -360,8 +360,9 @@ export class Shopify {
   }
 
   /** Adds a page to the website, or changes the one that has this handle. */
-  async savePage(page: { handle: string; title: string }, body: string): Promise<void> {
+  async savePage(page: { handle: string; title: string; template?: string }, body: string): Promise<void> {
     const saved = await this.readPage(page.handle);
+    const words = { title: page.title, body, ...(page.template && { templateSuffix: page.template }) };
     const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
       saved
         ? `mutation ChangePage($id: ID!, $page: PageUpdateInput!) {
@@ -371,8 +372,8 @@ export class Shopify {
              result: pageCreate(page: $page) { userErrors { field message } }
            }`,
       saved
-        ? { id: saved.id, page: { title: page.title, body } }
-        : { page: { title: page.title, handle: page.handle, body, isPublished: true } },
+        ? { id: saved.id, page: words }
+        : { page: { ...words, handle: page.handle, isPublished: true } },
     );
     throwUserErrors(result.userErrors);
   }

@@ -55,6 +55,13 @@ test("an approved page is added once and changed only when its words change", as
   assert.equal(store.pages.get("about-us")!.body, "<p>Two</p>");
 });
 
+test("the contact page uses the theme's contact form", async () => {
+  const store = fakeStore();
+  await syncSitePage(pool, store.shopify, SITE_PAGES.find((p) => p.name === "contact")!, "<p>Call us</p>");
+  assert.equal((store.pages.get("contact") as any).templateSuffix, "contact");
+  readFileSync("theme/templates/page.contact.json");
+});
+
 test("a change the owner makes in Shopify stays", async () => {
   const store = fakeStore();
   await syncSitePage(pool, store.shopify, about, "<p>One</p>");
