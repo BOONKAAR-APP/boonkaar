@@ -25,7 +25,17 @@ export interface Listing {
   revision?: number;
 }
 
-export async function readListings(folder: string): Promise<{ listing: Listing; folder: string }[]> {
+/** An approved product and where its photos are kept. */
+export interface ListingEntry {
+  listing: Listing;
+  readPhoto: (file: string) => Promise<Buffer>;
+}
+
+/** The one size of a piece that is not made in sizes, such as a saree. */
+export const FREE_SIZE = "Free size";
+const skuOf = (code: string, size: string) => (size === FREE_SIZE ? code : `${code}-${size}`);
+
+export async function readListings(folder: string): Promise<ListingEntry[]> {
   const entries = await readdir(folder, { withFileTypes: true }).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return [];
@@ -38,7 +48,7 @@ export async function readListings(folder: string): Promise<{ listing: Listing; 
       const listing = JSON.parse(await readFile(join(own, "listing.json"), "utf8")) as Listing;
       const problem = listingProblem(listing, name);
       if (problem) throw new Error(`Listing ${name}: ${problem}`);
-      return { listing, folder: own };
+      return { listing, readPhoto: (file) => readFile(join(own, file)) };
     }),
   );
 }
@@ -56,12 +66,15 @@ function listingProblem(listing: Listing, folderName: string): string | undefine
   return undefined;
 }
 
-/** Adds the listing if it is missing, then shows it on the website if the owner has approved that. */
+/**
+ * Adds the listing if it is missing, then shows it on the website if the owner has approved that.
+ * `mayShow` is false when that approval was only for a website customers cannot open, and it is open now.
+ */
 export async function syncListing(
   pool: pg.Pool,
   shopify: Shopify,
-  entry: { listing: Listing; folder: string },
-  websiteLocked: boolean,
+  entry: ListingEntry,
+  mayShow: boolean,
   waitForPhotos?: () => Promise<unknown>,
 ): Promise<{ state: string; problems: string[] }> {
   const { listing } = entry;
@@ -86,8 +99,7 @@ export async function syncListing(
   const problems = await addAsDraft(pool, shopify, entry, waitForPhotos);
   if (problems.length) return { state: "needs_checking", problems };
   if (!listing.showOnWebsite) return { state: "hidden_draft_checked", problems };
-  // Approval so far covers a website that customers cannot open yet.
-  if (!websiteLocked) return { state: "hidden_draft_checked", problems: ["the website is not locked"] };
+  if (!mayShow) return { state: "hidden_draft_checked", problems: ["the website is not locked"] };
 
   const draft = (await shopify.readProduct(listing.handle))!;
   const elsewhere = draft.channels.filter((c) => c !== WEBSITE);
@@ -130,7 +142,7 @@ function isOnWebsite(product: SavedProduct): boolean {
 export async function addAsDraft(
   pool: pg.Pool,
   shopify: Shopify,
-  { listing, folder }: { listing: Listing; folder: string },
+  { listing, readPhoto }: ListingEntry,
   waitForPhotos: () => Promise<unknown> = () => sleep(3_000),
 ): Promise<string[]> {
   await addToRegister(pool, listing);
@@ -144,7 +156,7 @@ export async function addAsDraft(
     const photos = await Promise.all(
       listing.photos.map(async ({ file, alt }) => ({
         alt,
-        source: await shopify.uploadPhoto(file, await readFile(join(folder, file))),
+        source: await shopify.uploadPhoto(file, await readPhoto(file)),
       })),
     );
     const items = await shopify.saveDraft({ ...listing, photos, variants: rows });
@@ -195,12 +207,12 @@ async function addToRegister(pool: pg.Pool, listing: Listing): Promise<void> {
            SELECT id, $2, $3 FROM products WHERE code = $1
            ON CONFLICT (sku) DO NOTHING RETURNING id)
          INSERT INTO stock_levels (variant_id) SELECT id FROM added`,
-        [listing.code, `${listing.code}-${size}`, size],
+        [listing.code, skuOf(listing.code, size), size],
       );
     }
   });
   for (const { size, pieces } of listing.sizes) {
-    const sku = `${listing.code}-${size}`;
+    const sku = skuOf(listing.code, size);
     // Counted once only: the same reference is never applied twice.
     const result = await recordStock(pool, {
       source: "stock_in", sku, quantity: pieces, reference: "opening",

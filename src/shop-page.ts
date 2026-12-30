@@ -2,9 +2,10 @@ import { createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
+import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
+import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import { recordStock, undoMovement } from "./stock.js";
 
-export const SHOP_PATH = "/shop";
 const COOKIE = "boonkaar_shop";
 const STAY_LOGGED_IN_S = 30 * 24 * 60 * 60;
 const MIN_PASSWORD = 10;
@@ -16,6 +17,8 @@ export interface ShopPageOptions {
   password: string;
   /** Called after a change is saved, so the website count follows at once. */
   onChanged: () => void;
+  /** Left out while products cannot be added to Shopify. */
+  newProducts?: NewProductOptions;
 }
 
 /** Returns nothing until a long enough password has been added. */
@@ -28,7 +31,7 @@ type Kind = "shop_sale" | "stock_in";
 const isKind = (value: unknown): value is Kind => value === "shop_sale" || value === "stock_in";
 
 /** The owner's private page for recording shop sales and new stock from a phone. */
-export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password, onChanged }: ShopPageOptions): void {
+export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password, onChanged, newProducts }: ShopPageOptions): void {
   // Changing the password logs everyone out, because the key comes from it.
   const key = scryptSync(password, "boonkaar-shop-page", 32);
   const sign = (text: string) => createHmac("sha256", key).update(text).digest();
@@ -57,7 +60,7 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
         "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         "content-security-policy":
-          "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; img-src 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       });
       // A form on someone else's website must not be able to change stock.
       if (request.method === "POST" && request.headers["sec-fetch-site"] !== undefined
@@ -90,15 +93,17 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
     scope.get(`${SHOP_PATH}/photo/:code`, async (request, reply) => {
       const { code } = request.params as { code: string };
       const photo = /^BK-\d{3,}$/.test(code)
-        ? await readFile(`listings/${code}/1-full-set.jpg`).catch(() => undefined)
+        ? await readFile(`listings/${code}/1-full-set.jpg`).catch(() => mainPhoto(pool, code))
         : undefined;
       if (!photo) return reply.code(404).send();
       return reply.header("cache-control", "private, max-age=604800").type("image/jpeg").send(photo);
     });
 
+    if (newProducts) registerNewProductPages(scope, pool, newProducts);
+
     scope.get(SHOP_PATH, async (request, reply) => {
       const { done } = request.query as { done?: string };
-      return html(reply, await homePage(pool, done));
+      return html(reply, await homePage(pool, newProducts !== undefined, done));
     });
 
     // The question. Nothing is saved until the owner taps Yes.
@@ -164,11 +169,13 @@ interface Size {
   available: number;
 }
 
+/** Only sizes that Shopify has too, so a sale is never missed there while a product is being added. */
 const SIZES = `SELECT v.sku, p.code, p.name, v.size, s.available
-  FROM variants v JOIN products p ON p.id = v.product_id JOIN stock_levels s ON s.variant_id = v.id`;
+  FROM variants v JOIN products p ON p.id = v.product_id JOIN stock_levels s ON s.variant_id = v.id
+  WHERE v.shopify_inventory_item_id IS NOT NULL`;
 
 async function findSize(pool: pg.Pool, sku: string): Promise<Size | undefined> {
-  return (await pool.query<Size>(`${SIZES} WHERE v.sku = $1`, [sku])).rows[0];
+  return (await pool.query<Size>(`${SIZES} AND v.sku = $1`, [sku])).rows[0];
 }
 
 interface Change {
@@ -199,11 +206,12 @@ const count = (pieces: number) => (pieces === 1 ? "1 piece" : `${pieces} pieces`
 const sentence = (c: Change) =>
   `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${count(Math.abs(c.change))} of ${c.name}, size ${c.size}`;
 
-async function homePage(pool: pg.Pool, done?: string): Promise<string> {
-  const [sizes, changes, alerts, saved] = await Promise.all([
+async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<string> {
+  const [sizes, changes, alerts, unfinished, saved] = await Promise.all([
     pool.query<Size>(`${SIZES} ORDER BY p.id, v.id`),
     recentChanges(pool),
     pool.query<{ id: string; message: string }>("SELECT id, message FROM alerts WHERE resolved_at IS NULL ORDER BY id LIMIT 20"),
+    canAdd ? unfinishedProducts(pool) : [],
     done && /^\d{1,15}$/.test(done)
       ? pool.query<{ name: string; size: string; previous: number; current: number }>(
           `SELECT p.name, v.size, m.previous_quantity AS previous, m.new_quantity AS current
@@ -232,6 +240,9 @@ async function homePage(pool: pg.Pool, done?: string): Promise<string> {
             `<a class="add" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${esc(s.size)}</b></a>`).join("")}</div></details>
         </div>
       </section>`).join("") || "<p>There are no products yet.</p>"}
+    ${canAdd ? `<h2 class="top">Add a product</h2>
+      ${unfinished.length ? `<ul>${unfinished.map((p) => `<li><span>${esc(p.title || "Product without a name")}<small>${p.label}</small></span><a href="${SHOP_PATH}/new/${p.id}">Open</a></li>`).join("")}</ul>` : ""}
+      <a class="no" href="${SHOP_PATH}/new">+ Add a new product</a>` : ""}
     ${changes.length ? `<h2 class="top">Your last changes</h2><ul>${changes.map((c) => `
       <li><span>${esc(sentence(c))}<small>${esc(c.at)}</small></span>${c.undone ? "<em>Taken back</em>" : `<a href="${SHOP_PATH}/undo/${c.id}">Undo</a>`}</li>`).join("")}</ul>` : ""}
     <form method="post" action="${SHOP_PATH}/logout"><button class="plain">Log out</button></form>`);
@@ -260,8 +271,6 @@ function changePage(size: Size, kind: Kind, asked: number): string {
     <a class="no" href="${SHOP_PATH}">No, go back</a>`);
 }
 
-const messagePage = (text: string) => page(`<p class="big">${esc(text)}</p><a class="yes" href="${SHOP_PATH}">Go back</a>`);
-
 const loginPage = (problem?: string) => page(`
   <h1>Shop page</h1>
   ${problem ? `<p class="alert" role="alert">${esc(problem)}</p>` : ""}
@@ -270,46 +279,3 @@ const loginPage = (problem?: string) => page(`
     <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
     <button class="yes">Open</button>
   </form>`);
-
-const html = (reply: FastifyReply, body: string) => reply.type("text/html; charset=utf-8").send(body);
-
-const esc = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-const page = (content: string) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#a80f1e">
-<title>Boonkaar shop page</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#fff;color:#17110f;font:17px/1.5 system-ui,sans-serif}
-header{border-bottom:4px solid #a80f1e;padding:14px 16px}
-header img{display:block;width:180px;height:auto}
-main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:28px;line-height:1.2;margin:8px 0}h2{font-size:17px;line-height:1.3;margin:0}.top{font-size:20px;margin-top:32px}
-p{margin:0 0 12px}.big{font-size:20px}.code,small{color:#6b5d57;font-size:14px}small{display:block}
-section{display:flex;gap:14px;padding:18px 0;border-bottom:1px solid #e6dcd8}section>div{flex:1;min-width:0}
-section img{width:96px;height:128px;object-fit:cover;object-position:top;flex:none;background:#ffe9ee}
-.sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.sizes a{display:block;text-align:center;padding:8px 2px;border:2px solid #a80f1e;color:#a80f1e;text-decoration:none;min-height:48px}
-.sizes b{display:block;font-size:20px;line-height:1.2}.sizes span{font-size:13px}
-.sizes .empty{border-color:#b9aca6;color:#6b5d57}.sizes .add{border-color:#2b1029;color:#2b1029}
-summary{padding:12px 0;color:#2b1029;text-decoration:underline;cursor:pointer}
-button,.yes,.no{display:block;width:100%;min-height:54px;padding:13px;text-align:center;font:600 18px/1.4 system-ui,sans-serif;border:2px solid #a80f1e;background:#fff;color:#a80f1e;cursor:pointer;text-decoration:none;border-radius:0}
-.yes{background:#a80f1e;color:#fff;margin:16px 0 12px}.no{border-color:#2b1029;color:#2b1029}
-.plain{border:0;color:#6b5d57;font-weight:400;text-decoration:underline;margin-top:32px}
-.count{display:flex;align-items:center;justify-content:space-between;margin:20px 0;font-size:26px}
-.step{width:60px;height:60px;display:grid;place-items:center;border:2px solid #2b1029;color:#2b1029;text-decoration:none;font-size:30px}.off{opacity:.25}
-.done{background:#e8f5e9;border-left:5px solid #1b6e33;padding:12px}.alert{background:#fff4e0;border-left:5px solid #b25b00;padding:12px;margin-bottom:12px}
-ul{list-style:none;margin:8px 0;padding:0}li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e6dcd8}
-li a{padding:12px 8px;color:#a80f1e;font-weight:600}li em{color:#6b5d57}
-label{display:block;font-weight:600}input{display:block;width:100%;height:52px;margin-top:6px;padding:0 12px;font-size:18px;border:2px solid #2b1029;border-radius:0}
-[hidden]{display:none}
-a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #d8486a;outline-offset:2px}
-</style>
-</head>
-<body><header><img src="${SHOP_PATH}/logo.svg" alt="Boonkaar" width="180" height="23"></header><main>${content}</main></body>
-</html>`;

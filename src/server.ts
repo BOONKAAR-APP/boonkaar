@@ -5,6 +5,7 @@ import { readListings, syncListing, syncWords } from "./listings.js";
 import { WEBHOOK_PATH } from "./shopify-webhook.js";
 import { Shopify, shopifySettings } from "./shopify.js";
 import { readSitePage, SITE_PAGES, syncSitePage } from "./site-pages.js";
+import { startAdding } from "./new-product.js";
 import { shopPassword } from "./shop-page.js";
 import { WhatsApp, whatsAppSettings } from "./whatsapp.js";
 import { startWorker } from "./worker.js";
@@ -28,6 +29,9 @@ const PERMISSION_RETRY_MS = 60_000;
 let orderAlerts = "setting_up";
 let retry: NodeJS.Timeout | undefined;
 let pagesRetry: NodeJS.Timeout | undefined;
+const adding = worker && shopify && password
+  ? startAdding(pool, shopify, { error: (error, message) => app.log.error(error, message) }, listings)
+  : undefined;
 const app = buildApp(pool, {
   logger: true,
   shopify,
@@ -36,7 +40,7 @@ const app = buildApp(pool, {
   pages,
   orderAlerts: () => orderAlerts,
   // Shop sales change the website count, so these work only while stock sync is on.
-  shopPage: worker && password ? { password, onChanged: worker.wake } : undefined,
+  shopPage: worker && password ? { password, onChanged: worker.wake, newProducts: adding } : undefined,
   whatsApp: worker && whatsApp && { settings: whatsApp, onSaved: worker.wake },
   webhook: worker && settings && {
     secret: settings.clientSecret,
@@ -48,6 +52,7 @@ app.addHook("onClose", async () => {
   clearTimeout(retry);
   clearTimeout(pagesRetry);
   await worker?.stop();
+  await adding?.idle();
   await pool.end();
 });
 
@@ -95,6 +100,11 @@ if (shopify) {
   try {
     for (const entry of await readListings("listings")) {
       const { code } = entry.listing;
+      const { rowCount } = await pool.query("SELECT 1 FROM new_products WHERE code = $1", [code]);
+      if (rowCount) {
+        app.log.error(`${code} is already used by a product added on the shop page`);
+        continue;
+      }
       listings.set(code, "adding");
       try {
         const { state, problems } = await syncListing(pool, shopify, entry, websiteLocked);
@@ -110,6 +120,10 @@ if (shopify) {
   } catch (error) {
     app.log.error(error, "The listings could not be read");
   }
+  const { rows } = await pool.query<{ code: string; state: string }>("SELECT code, state FROM new_products WHERE code IS NOT NULL");
+  for (const { code, state } of rows) listings.set(code, state);
+  // Carries on with anything a restart interrupted.
+  adding?.wake();
 }
 
 if (shopify) {
