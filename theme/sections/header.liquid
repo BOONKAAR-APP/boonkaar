@@ -10,9 +10,6 @@
         <a href="{{ category.url }}"{% if category.id == collection.id %} aria-current="page"{% endif %} {{ block.shopify_attributes }}>{{ block.settings.label | default: category.title | escape }}</a>
       {%- endif -%}
     {%- endfor -%}
-    {%- if pages['how-its-made'].id -%}
-      <a href="{{ pages['how-its-made'].url }}"{% if page.handle == 'how-its-made' %} aria-current="page"{% endif %}>{{ pages['how-its-made'].title | escape }}</a>
-    {%- endif -%}
   </nav>
   <div class="icons">
     <a href="{{ routes.search_url }}" aria-label="{{ 'general.search' | t }}">{% render 'icon', name: 'search' %}</a>

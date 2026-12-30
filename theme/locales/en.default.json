@@ -13,7 +13,6 @@
     "next": "Next"
   },
   "home": {
-    "craft": "See how it’s made",
     "hero_alt": "Red Sambalpuri cotton kurti with patterned stripes and a black dupatta"
   },
   "product": {
@@ -26,7 +25,6 @@
       "other": "{{ count }} left"
     },
     "details": "See full details",
-    "craft": "How Sambalpuri patterns are made",
     "question": "I have a question about {{ title }}:",
     "related": "You may also like"
   },

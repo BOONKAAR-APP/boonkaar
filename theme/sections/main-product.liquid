@@ -24,9 +24,6 @@
           {%- endfor -%}
         </dl>
       {%- endif -%}
-      {%- if pages['how-its-made'].id and product.tags contains 'Sambalpuri' -%}
-        <a class="peek" href="{{ pages['how-its-made'].url }}"><img src="{{ 'craft-4-open.svg' | asset_url }}" alt="" width="120" height="90" loading="lazy">{{ 'product.craft' | t }}</a>
-      {%- endif -%}
     </div>
   </div>
 </section>

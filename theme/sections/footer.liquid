@@ -17,7 +17,7 @@
     </div>
     {%- comment -%} Only pages and policies that exist are linked. {%- endcomment -%}
     {%- capture help -%}
-      {%- assign handles = 'about-us,how-its-made,contact,faqs' | split: ',' -%}
+      {%- assign handles = 'about-us,contact,faqs' | split: ',' -%}
       {%- for handle in handles -%}
         {%- if pages[handle].id -%}<li><a href="{{ pages[handle].url }}">{{ pages[handle].title | escape }}</a></li>{%- endif -%}
       {%- endfor -%}

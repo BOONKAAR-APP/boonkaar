@@ -8,12 +8,6 @@
       "type": "products",
       "settings": {}
     },
-    "story": {
-      "type": "story",
-      "settings": {
-        "short": true
-      }
-    },
     "categories": {
       "type": "categories",
       "blocks": {
@@ -98,7 +92,6 @@
   "order": [
     "hero",
     "products",
-    "story",
     "categories",
     "our-shop"
   ]
