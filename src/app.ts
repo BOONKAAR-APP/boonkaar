@@ -62,7 +62,10 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
   let lastCheck: { at: number; result: Promise<string> } | undefined;
   app.get("/status", async (request) => {
     const { shopify } = options;
+    // Render sets the commit, so this shows which version of the app is really answering.
+    const version = process.env.RENDER_GIT_COMMIT?.slice(0, 7);
     const rest = {
+      ...(version && { version }),
       shopPage: options.shopPage ? "on" : "needs_password",
       whatsApp: options.whatsApp ? "keys_added" : "not_set_up",
       stockSync: options.webhook ? "on" : "off",
