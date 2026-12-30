@@ -17,11 +17,21 @@
       {%- capture question -%}{{ 'product.question' | t: title: product.title }} {{ shop.url }}{{ product.url }}{%- endcapture -%}
       {% render 'whatsapp-link', about: question %}
       <div class="rte">{{ product.description }}</div>
+      {%- if section.blocks.size > 0 -%}
+        <dl class="facts">
+          {%- for block in section.blocks -%}
+            <div {{ block.shopify_attributes }}><dt>{{ block.settings.name | escape }}</dt><dd>{{ block.settings.text | escape }}</dd></div>
+          {%- endfor -%}
+        </dl>
+      {%- endif -%}
+      {%- if pages['how-its-made'].id and product.tags contains 'Sambalpuri' -%}
+        <a class="peek" href="{{ pages['how-its-made'].url }}"><img src="{{ 'craft-4-open.svg' | asset_url }}" alt="" width="120" height="90" loading="lazy">{{ 'product.craft' | t }}</a>
+      {%- endif -%}
     </div>
   </div>
 </section>
 <script type="application/ld+json">{{ product | structured_data }}</script>
 
 {% schema %}
-{ "name": "Product", "settings": [] }
+{ "name": "Product", "settings": [], "blocks": [{ "type": "fact", "name": "Fact", "settings": [{ "type": "text", "id": "name", "label": "Name" }, { "type": "textarea", "id": "text", "label": "Text" }] }] }
 {% endschema %}

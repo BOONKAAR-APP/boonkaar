@@ -2,7 +2,35 @@
   "sections": {
     "main-product": {
       "type": "main-product",
-      "settings": {}
+      "settings": {},
+      "blocks": {
+        "delivery": {
+          "type": "fact",
+          "settings": {
+            "name": "Delivery",
+            "text": "₹75, or free from ₹2,499. It usually reaches you 3 to 8 working days after we send it, and up to 15 in the North-East, Jammu and Kashmir, Ladakh and the islands."
+          }
+        },
+        "size": {
+          "type": "fact",
+          "settings": {
+            "name": "Wrong size?",
+            "text": "Change it within 7 days of delivery."
+          }
+        },
+        "faulty": {
+          "type": "fact",
+          "settings": {
+            "name": "Damaged or not as shown?",
+            "text": "A new piece or your money back, and we pay the courier."
+          }
+        }
+      },
+      "block_order": [
+        "delivery",
+        "size",
+        "faulty"
+      ]
     },
     "related-products": {
       "type": "related-products",

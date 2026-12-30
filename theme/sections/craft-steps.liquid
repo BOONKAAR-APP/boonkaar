@@ -1,0 +1,109 @@
+<section class="band craft {% if section.settings.short %}dark maroon{% endif %}">
+  <div class="intro">
+    {%- if section.settings.short -%}<h2>{{ section.settings.heading | escape }}</h2>{%- else -%}<h1>{{ section.settings.heading | escape }}</h1>{%- endif -%}
+    <p>{{ section.settings.text | escape }}</p>
+  </div>
+  <ol class="{% if section.settings.short %}strip{% else %}thread{% endif %}">
+    {%- for block in section.blocks -%}
+      {%- capture drawing -%}craft-{{ block.settings.picture }}.svg{%- endcapture -%}
+      <li {{ block.shopify_attributes }}>
+        <img src="{{ drawing | asset_url }}" alt="{{ block.settings.alt | escape }}" width="480" height="360"{% unless forloop.first %} loading="lazy"{% endunless %}>
+        <div><h3>{{ block.settings.title | escape }}</h3>
+        {%- unless section.settings.short -%}<p>{{ block.settings.text | escape }}</p>{%- endunless -%}</div>
+      </li>
+    {%- endfor -%}
+  </ol>
+  <div class="after">
+    {%- if section.settings.short and pages['how-its-made'].id -%}<a class="button light" href="{{ pages['how-its-made'].url }}">{{ 'home.craft' | t }}</a>{%- endif -%}
+    {%- if section.settings.note != blank -%}<p class="small">{{ section.settings.note | escape }}</p>{%- endif -%}
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "How it’s made",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "The pattern is in the thread before it is in the cloth"
+    },
+    {
+      "type": "textarea",
+      "id": "text",
+      "label": "Text",
+      "default": "Most patterned cloth is woven first and coloured later. Sambalpuri bandha is made the other way round. Follow one fish through the five steps."
+    },
+    {
+      "type": "checkbox",
+      "id": "short",
+      "label": "Short version with a link to the full page",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "note",
+      "label": "Small note under the pictures",
+      "default": "Our drawings show the traditional method. They are not photos of our own pieces."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "step",
+      "name": "Step",
+      "limit": 5,
+      "settings": [
+        {
+          "type": "select",
+          "id": "picture",
+          "label": "Drawing",
+          "default": "1-draw",
+          "options": [
+            {
+              "value": "1-draw",
+              "label": "Draw"
+            },
+            {
+              "value": "2-tie",
+              "label": "Tie"
+            },
+            {
+              "value": "3-dye",
+              "label": "Dye"
+            },
+            {
+              "value": "4-open",
+              "label": "Open"
+            },
+            {
+              "value": "5-weave",
+              "label": "Weave"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Name"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text"
+        },
+        {
+          "type": "text",
+          "id": "alt",
+          "label": "What the drawing shows, for people who cannot see it"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "How it’s made"
+    }
+  ]
+}
+{% endschema %}

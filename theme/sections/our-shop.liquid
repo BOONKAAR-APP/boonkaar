@@ -1,10 +1,15 @@
-<section class="band dark" style="background: var(--ink)">
-  <div class="split">
-    <h2>{{ section.settings.heading | escape }}</h2>
+<section class="band {{ section.settings.look }}">
+  <div class="split top">
     <div class="stack">
+      <h2>{{ section.settings.heading | escape }}</h2>
       <p>{{ section.settings.text | escape }}</p>
-      {% render 'whatsapp-link', class: 'button line' %}
+      {% render 'whatsapp-link', class: 'button' %}
     </div>
+    <dl class="facts">
+      {%- for block in section.blocks -%}
+        <div {{ block.shopify_attributes }}><dt>{{ block.settings.name | escape }}</dt><dd>{{ block.settings.text | escape }}</dd></div>
+      {%- endfor -%}
+    </dl>
   </div>
 </section>
 
@@ -12,8 +17,12 @@
 {
   "name": "Our shop",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading", "default": "Visit our shop, Krishna Fashion World" },
-    { "type": "textarea", "id": "text", "label": "Text", "default": "Boonkaar is the online store of Krishna Fashion World in Birmaharajpur, Odisha. We pick each piece for this website ourselves. If you are unsure about a size or colour, ask us before you order." }
+    { "type": "text", "id": "heading", "label": "Heading", "default": "A real shop stands behind every order" },
+    { "type": "textarea", "id": "text", "label": "Text", "default": "Boonkaar is the online store of Krishna Fashion World. If you are unsure about a size or a colour, ask us before you order. You can also visit us." },
+    { "type": "select", "id": "look", "label": "Background", "default": "cream", "options": [ { "value": "cream", "label": "Cream" }, { "value": "sand", "label": "Sand" } ] }
+  ],
+  "blocks": [
+    { "type": "fact", "name": "Fact", "settings": [ { "type": "text", "id": "name", "label": "Name" }, { "type": "textarea", "id": "text", "label": "Text" } ] }
   ],
   "presets": [{ "name": "Our shop" }]
 }
