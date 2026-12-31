@@ -7,6 +7,7 @@ import { Shopify, shopifySettings } from "./shopify.js";
 import { readSitePage, SITE_PAGES, syncSitePage } from "./site-pages.js";
 import { startAdding } from "./new-product.js";
 import { shopPassword } from "./shop-page.js";
+import { ensureVideo, VIDEOS } from "./videos.js";
 import { WhatsApp, whatsAppSettings } from "./whatsapp.js";
 import { startWorker } from "./worker.js";
 
@@ -25,6 +26,7 @@ const worker = syncOn && shopify
 const listings = new Map<string, string>();
 const categories = new Map<string, string>();
 const pages = new Map<string, string>();
+const videos = new Map<string, string>();
 const PERMISSION_RETRY_MS = 60_000;
 let orderAlerts = "setting_up";
 let retry: NodeJS.Timeout | undefined;
@@ -38,6 +40,7 @@ const app = buildApp(pool, {
   listings,
   categories,
   pages,
+  videos,
   orderAlerts: () => orderAlerts,
   // Shop sales change the website count, so these work only while stock sync is on.
   shopPage: worker && password ? { password, onChanged: worker.wake, shopify, newProducts: adding } : undefined,
@@ -167,4 +170,16 @@ if (shopify) {
     pagesRetry = setTimeout(setUpPages, PERMISSION_RETRY_MS);
   };
   await setUpPages();
+}
+
+if (shopify) {
+  for (const filename of VIDEOS) {
+    videos.set(filename, "adding");
+    try {
+      videos.set(filename, (await ensureVideo(shopify, "videos", filename)) ?? "still_preparing");
+    } catch (error) {
+      app.log.error(error, `The video ${filename} could not be added`);
+      videos.set(filename, "failed");
+    }
+  }
 }
