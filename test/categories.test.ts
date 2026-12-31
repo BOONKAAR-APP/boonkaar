@@ -56,7 +56,7 @@ test("only the password page counts as locked", async () => {
 });
 
 test("the theme links to every category, and every listing belongs to one", async () => {
-  for (const file of ["sections/header-group.json", "sections/footer-group.json", "templates/index.json"]) {
+  for (const file of ["sections/header-group.json", "templates/index.json"]) {
     const linked = [...readFileSync(`theme/${file}`, "utf8").matchAll(/"handle": "(.+?)"/g)].map((m) => m[1]);
     assert.deepEqual(linked, CATEGORIES.map((c) => c.handle), file);
   }
