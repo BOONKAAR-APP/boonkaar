@@ -6,6 +6,8 @@ export function fakeShopify() {
   const state = {
     products: new Map<string, any>(), saves: 0, uploads: [] as string[], loseNextSave: false, notReady: 1,
     channels: [] as string[],
+    /** By inventory item, what the theme can read. */
+    metafields: new Map<string, Record<string, string>>(), coloursDown: false,
   };
   const shopify = new Shopify({ store: "s", clientId: "id", clientSecret: "x" }, (async (url: string, init: RequestInit) => {
     const json = (data: unknown) => new Response(JSON.stringify({ data }));
@@ -34,6 +36,15 @@ export function fakeShopify() {
       }
       return json({ result: { userErrors: [], product: { variants: { nodes:
         v.input.variants.map((x: any) => ({ sku: x.sku, inventoryItem: { id: `item-${x.sku}` } })) } } } });
+    }
+    if (query.startsWith("query Owners")) {
+      if (state.coloursDown) return new Response("", { status: 503 });
+      return json({ nodes: v.ids.map((id: string) => (id === "item-gone" ? null : { variant: { product: { id: `product-of-${id}` } } })) });
+    }
+    if (query.startsWith("mutation SaveColours")) {
+      assert.ok(v.metafields.length <= 25);
+      for (const m of v.metafields) state.metafields.set(m.ownerId, { ...state.metafields.get(m.ownerId), [m.key]: m.value });
+      return json({ result: { userErrors: [] } });
     }
     if (query.startsWith("{ publications")) {
       return json({ publications: { nodes: [{ id: "shop", name: "Shop" }, { id: "web", name: "Online Store" }] } });
