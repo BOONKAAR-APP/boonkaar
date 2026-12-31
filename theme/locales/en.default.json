@@ -28,6 +28,7 @@
     },
     "details": "See full details",
     "question": "I have a question about {{ title }}:",
+    "colours": "Colours",
     "related": "You may also like"
   },
   "length": {

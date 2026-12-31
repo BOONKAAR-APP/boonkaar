@@ -13,6 +13,7 @@
     <div class="stack buy">
       <h1>{{ product.title | escape }}</h1>
       <p class="price">{% render 'price', product: product %}</p>
+      {% render 'colour-picker', product: product %}
       {% render 'product-form', product: product %}
       {%- capture question -%}{{ 'product.question' | t: title: product.title }} {{ shop.url }}{{ product.url }}{%- endcapture -%}
       {% render 'whatsapp-link', about: question %}

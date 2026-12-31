@@ -1,0 +1,28 @@
+{%- doc -%}
+  The same design in other colours. Each colour is its own product, linked by the shop app.
+  Shopify leaves out colours that customers cannot see, and nothing shows when only one is left.
+  @param {product} product
+{%- enddoc -%}
+{%- assign colours = product.metafields.boonkaar.colours.value -%}
+{%- assign shown = 0 -%}
+{%- capture links -%}
+  {%- for item in colours -%}
+    {%- if item.id -%}
+      {%- assign shown = shown | plus: 1 -%}
+      {%- assign colour = item.metafields.boonkaar.colour.value | default: item.title -%}
+      <li>
+        <a href="{{ item.url }}"{% if item.id == product.id %} aria-current="true"{% endif %}>
+          {%- if item.featured_image -%}{{ item.featured_image | image_url: width: 240 | image_tag: loading: 'lazy', alt: '', sizes: '84px', widths: '84, 168, 240' }}{%- else -%}<span class="blank"></span>{%- endif -%}
+          {{ colour | escape }}
+          {%- unless item.available -%}<small>{{ 'product.sold_out' | t }}</small>{%- endunless -%}
+        </a>
+      </li>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if shown > 1 -%}
+  <nav class="colours" aria-label="{{ 'product.colours' | t }}">
+    <p>{{ 'product.colours' | t }}</p>
+    <ul>{{ links }}</ul>
+  </nav>
+{%- endif -%}
