@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
 import { answerOwner, sendAlerts } from "./assistant.js";
+import { sendColours } from "./colours.js";
 import { compareCounts } from "./compare.js";
 import { handleShopifyEvent, raiseAlert } from "./orders.js";
 import type { Shopify } from "./shopify.js";
@@ -33,6 +34,8 @@ export async function runDueJobs(pool: pg.Pool, shopify: Shopify, whatsApp?: Wha
   await runAll(pool, await dueEvents(pool));
   // Read only now, because the alerts above can add stock changes to send.
   await runAll(pool, await duePushes(pool, shopify));
+  // Tried again at the next check. Stock never waits for it.
+  await sendColours(pool, shopify).catch((error: unknown) => console.error("The colours could not be sent:", error));
   if (whatsApp) await sendAlerts(pool, whatsApp);
 }
 

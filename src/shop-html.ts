@@ -32,6 +32,8 @@ section img{width:96px;height:128px;object-fit:cover;object-position:top;flex:no
 .sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .sizes a{display:block;text-align:center;padding:8px 2px;border:2px solid #a80f1e;color:#a80f1e;text-decoration:none;min-height:48px}
 .sizes b{display:block;font-size:20px;line-height:1.2}.sizes span{font-size:13px}
+.colours{display:inline-block;padding:10px 0;color:#2b1029}
+select{display:block;width:100%;height:52px;margin-top:6px;padding:0 8px;font:18px system-ui,sans-serif;border:2px solid #2b1029;border-radius:0;background:#fff}
 .sizes .wide{grid-column:span 2}.sizes .empty{border-color:#b9aca6;color:#6b5d57}.sizes .add{border-color:#2b1029;color:#2b1029}
 summary{padding:12px 0;color:#2b1029;text-decoration:underline;cursor:pointer}
 button,.yes,.no{display:block;width:100%;min-height:54px;padding:13px;text-align:center;font:600 18px/1.4 system-ui,sans-serif;border:2px solid #a80f1e;background:#fff;color:#a80f1e;cursor:pointer;text-decoration:none;border-radius:0}
@@ -49,7 +51,7 @@ input[type=file]{height:auto;padding:12px;font-size:16px}.hint{color:#6b5d57;fon
 .shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.shots img{width:100%;height:auto;display:block;background:#ffe9ee}
 dl{margin:12px 0}dt{color:#6b5d57;font-size:15px}dd{margin:0 0 12px}.words{border-left:3px solid #e6dcd8;padding-left:12px}
 [hidden]{display:none}
-a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #d8486a;outline-offset:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #d8486a;outline-offset:2px}
 </style>
 </head>
 <body><header><img src="${SHOP_PATH}/logo.svg" alt="Boonkaar" width="180" height="23"></header><main>${content}</main></body>

@@ -4,6 +4,7 @@ import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import sharp from "sharp";
 import { buildApp } from "../src/app.js";
+import { sendColours } from "../src/colours.js";
 import { startAdding } from "../src/new-product.js";
 import { freshDatabase } from "./database.js";
 import { fakeShopify } from "./fake-shopify.js";
@@ -221,4 +222,68 @@ test("strangers, odd files and the word handloom are handled", async () => {
   assert.equal((await send(id, { ...kurti, category: "toString" })).headers.location, "/shop/new");
   await send(id, { ...kurti, fabric: "Hand woven cotton" }, [["main", photo]]);
   assert.match((await get(`/shop/new/${id}`)).body, /only if you can prove it/);
+});
+
+const website = (code: string) => {
+  const m = store.state.metafields.get(`product-of-item-${code}`);
+  return m && [m.colour, JSON.parse(m.colours!).map((p: string) => p.slice("product-of-item-".length))];
+};
+
+test("another colour is its own product, shown together with the first one", async () => {
+  const first = randomUUID();
+  await send(first, { ...fabric, colour: "" }, [["main", photo]]);
+  await post(`/shop/new/${first}/approve`, { version: "1", show: "yes" });
+  await adding.idle();
+  assert.match((await get(`/shop/new/${first}`)).body, /same_as=BK-004/);
+  await sendColours(pool, store.shopify);
+  assert.equal(store.state.metafields.size, 0);
+
+  const form = (await get("/shop/new?same_as=BK-004")).body;
+  assert.match(form, /name="title" value="Maroon Sambalpuri Cotton Fabric"/);
+  assert.match(form, /name="price" value="25"/);
+  assert.match(form, /name="grams" value="145"/);
+  assert.match(form, /name="metres" value=""/);
+  assert.match(form, /name="first_colour"/);
+
+  const id = randomUUID();
+  const blue = { ...fabric, title: "Blue Sambalpuri Cotton Fabric", metres: "9", same_as: "BK-004", colour: "", first_colour: "Maroon" };
+  await send(id, blue, [["main", photo]]);
+  assert.match((await get(`/shop/new/${id}`)).body, /Still missing:<\/b> the colour\./);
+  await send(id, { ...blue, colour: "Blue" });
+  const preview = (await get(`/shop/new/${id}`)).body;
+  assert.match(preview, /Shown together with: Maroon/);
+  await post(`/shop/new/${id}/approve`, { version: versionOf(preview), show: "yes" });
+  await adding.idle();
+  assert.deepEqual([errors, await stock()], [[], ["BK-004:124", "BK-005:90"]]);
+
+  // Shopify being down for a moment only delays it.
+  store.state.coloursDown = true;
+  await assert.rejects(sendColours(pool, store.shopify));
+  store.state.coloursDown = false;
+  await sendColours(pool, store.shopify);
+  assert.deepEqual([website("BK-004"), website("BK-005")], [["Maroon", ["BK-004", "BK-005"]], ["Blue", ["BK-004", "BK-005"]]]);
+
+  // Nothing is sent twice.
+  store.state.metafields.clear();
+  await sendColours(pool, store.shopify);
+  assert.equal(store.state.metafields.size, 0);
+});
+
+test("products already added can be joined, renamed and taken out again", async () => {
+  await pool.query("INSERT INTO products (code, name) VALUES ('BK-004', 'Red Saree'), ('BK-005', 'Blue Saree'), ('BK-006', 'Pink Saree')");
+  await pool.query("INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id) SELECT id, code, 'Free size', 'item-' || code FROM products WHERE code > 'BK-003'");
+  assert.match((await get("/shop/colours/BK-004")).body, /<option value="BK-005">/);
+  await post("/shop/colours/BK-004", { "colour BK-004": " Red ", join: "BK-005" });
+  await post("/shop/colours/BK-006", { join: "BK-005" });
+  await post("/shop/colours/BK-005", { join: "BK-999", "colour BK-005": "Blue" });
+  await sendColours(pool, store.shopify);
+  const all = ["BK-004", "BK-005", "BK-006"];
+  assert.deepEqual(all.map(website), [["Red", all], ["Blue", all], ["Pink Saree", all]]);
+
+  await post("/shop/colours/BK-004", { leave: "BK-004" });
+  await post("/shop/colours/BK-005", { leave: "BK-003" });
+  await sendColours(pool, store.shopify);
+  assert.deepEqual(all.map((c) => website(c)![1]), [["BK-004"], ["BK-005", "BK-006"], ["BK-005", "BK-006"]]);
+  assert.match((await post("/shop/colours/BK-004", { join: "BK-005" }, "")).body, /type="password"/);
+  assert.match((await get("/shop/colours/BK-004")).body, /has one colour now/);
 });
