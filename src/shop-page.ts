@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { coloursOf, joinColours, leaveColours } from "./colours.js";
+import { EDIT_PATH, registerEditPages } from "./edit-product.js";
 import { amount, isByLength, metres, nameWithSize, readLength } from "./length.js";
 import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
+import type { Shopify } from "./shopify.js";
 import { recordStock, undoMovement } from "./stock.js";
 
 const COOKIE = "boonkaar_shop";
@@ -19,6 +21,8 @@ export interface ShopPageOptions {
   password: string;
   /** Called after a change is saved, so the website count follows at once. */
   onChanged: () => void;
+  /** Where prices are kept. Left out while the store's keys are missing. */
+  shopify?: Shopify;
   /** Left out while products cannot be added to Shopify. */
   newProducts?: NewProductOptions;
 }
@@ -33,7 +37,7 @@ type Kind = "shop_sale" | "stock_in";
 const isKind = (value: unknown): value is Kind => value === "shop_sale" || value === "stock_in";
 
 /** The owner's private page for recording shop sales and new stock from a phone. */
-export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password, onChanged, newProducts }: ShopPageOptions): void {
+export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password, onChanged, shopify, newProducts }: ShopPageOptions): void {
   // Changing the password logs everyone out, because the key comes from it.
   const key = scryptSync(password, "boonkaar-shop-page", 32);
   const sign = (text: string) => createHmac("sha256", key).update(text).digest();
@@ -102,6 +106,7 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
     });
 
     if (newProducts) registerNewProductPages(scope, pool, newProducts);
+    registerEditPages(scope, pool, { shopify, onChanged });
 
     // The colours of one design. Every colour keeps its own photos, price and stock.
     scope.get(`${SHOP_PATH}/colours/:code`, async (request, reply) => {
@@ -210,7 +215,7 @@ async function findSize(pool: pg.Pool, sku: string): Promise<Size | undefined> {
 
 interface Change {
   id: string;
-  source: Kind;
+  source: Kind | "correction";
   name: string;
   size: string;
   change: number;
@@ -227,13 +232,14 @@ async function recentChanges(pool: pg.Pool): Promise<Change[]> {
        to_char(m.created_at AT TIME ZONE 'Asia/Kolkata', 'FMDD Mon, FMHH12:MI AM') AS at,
        EXISTS (SELECT 1 FROM stock_movements u WHERE u.undoes_id = m.id) AS undone
      FROM stock_movements m JOIN variants v ON v.id = m.variant_id JOIN products p ON p.id = v.product_id
-     WHERE m.source IN ('shop_sale', 'stock_in') AND m.reference <> 'opening' ORDER BY m.id DESC LIMIT 10`,
+     WHERE m.source IN ('shop_sale', 'stock_in', 'correction') AND m.reference <> 'opening' ORDER BY m.id DESC LIMIT 10`,
   );
   return rows;
 }
 
-const sentence = (c: Change) =>
-  `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${amount(Math.abs(c.change), c.size)} of ${nameWithSize(c.name, c.size)}`;
+const sentence = (c: Change) => c.source === "correction"
+  ? `Stock changed: ${amount(c.previous, c.size)} → ${amount(c.current, c.size)} of ${nameWithSize(c.name, c.size)}`
+  : `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${amount(Math.abs(c.change), c.size)} of ${nameWithSize(c.name, c.size)}`;
 
 async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<string> {
   const [sizes, changes, alerts, unfinished, saved] = await Promise.all([
@@ -267,6 +273,7 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
             : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${isByLength(s.size) ? "0 m" : esc(s.size)}</b><span>none</span></a>`).join("")}</div>
           <details><summary>${list.some((s) => isByLength(s.size)) ? "Add more metres" : "New pieces arrived"}</summary><div class="sizes">${list.map((s) =>
             `<a class="add${isByLength(s.size) ? " wide" : ""}" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${isByLength(s.size) ? "metres" : esc(s.size)}</b></a>`).join("")}</div></details>
+          <a class="colours" href="${EDIT_PATH}/${encodeURIComponent(code)}">Change price or stock</a><br>
           <a class="colours" href="${SHOP_PATH}/colours/${encodeURIComponent(code)}">Colours of this design</a>
         </div>
       </section>`).join("") || "<p>There are no products yet.</p>"}
@@ -318,7 +325,8 @@ async function coloursPage(pool: pg.Pool, code: string, canAdd: boolean, saved: 
     <form method="post" action="${at}">
       ${colours.map((c) => `<section><img src="${SHOP_PATH}/photo/${esc(c.code)}" alt="" width="96" height="128" loading="lazy">
         <div><h2>${esc(c.name)}</h2><p class="code">${esc(c.code)}</p>
-        <label>Colour name<input name="colour ${esc(c.code)}" value="${esc(c.colour)}" maxlength="100"></label></div></section>`).join("")}
+        <label>Colour name<input name="colour ${esc(c.code)}" value="${esc(c.colour)}" maxlength="100"></label>
+        <a class="colours" href="${EDIT_PATH}/${encodeURIComponent(c.code)}">Change price or stock</a></div></section>`).join("")}
       ${others.length ? `<label>Did you already add another colour?<span class="hint"><br>Choose it here to show it together with this one.</span>
         <select name="join"><option value="">No</option>${others.map((o) => `<option value="${esc(o.code)}">${esc(o.code)}: ${esc(o.name)}</option>`).join("")}</select></label>` : ""}
       <button class="no" style="margin-top:16px">Save</button>
