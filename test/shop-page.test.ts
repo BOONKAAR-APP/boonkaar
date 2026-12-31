@@ -5,13 +5,15 @@ import { buildApp } from "../src/app.js";
 import { shopPassword } from "../src/shop-page.js";
 import { recordStock } from "../src/stock.js";
 import { freshDatabase } from "./database.js";
+import { fakeShopify } from "./fake-shopify.js";
 
 const PASSWORD = "three red lotus";
 let pool: pg.Pool;
 let app: ReturnType<typeof buildApp>;
 let cookie: string;
 let woken: number;
-const start = () => buildApp(pool, { shopPage: { password: PASSWORD, onChanged: () => void woken++ } });
+let store: ReturnType<typeof fakeShopify>;
+const start = () => buildApp(pool, { shopPage: { password: PASSWORD, shopify: store.shopify, onChanged: () => void woken++ } });
 
 before(async () => { pool = await freshDatabase(); });
 after(() => pool.end());
@@ -24,6 +26,8 @@ beforeEach(async () => {
   for (const sku of ["BK-002-40", "BK-002-42"]) await recordStock(pool, { source: "stock_in", sku, quantity: 2, reference: "opening" });
   await pool.query("TRUNCATE shopify_pushes");
   woken = 0;
+  store = fakeShopify();
+  for (const item of ["a", "b", "c"]) store.state.prices.set(item, "1500.00");
   app = start();
   cookie = String((await post("/shop/login", { password: PASSWORD }, "")).headers["set-cookie"]).split(";")[0]!;
 });
@@ -142,4 +146,72 @@ test("fabric is sold and added in metres, in steps of 10 cm", async () => {
   assert.match(home, /Shop sale: 1\.6 m of Maroon Fabric</);
   await post("/shop/change", fieldsOf((await get("/shop/change?kind=stock_in&sku=BK-010&metres=2.18")).body));
   assert.equal(await count("BK-010"), 130);
+});
+
+const hidden = (body: string) => Object.fromEntries([...body.matchAll(/type="hidden" name="([^"]+)" value="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]));
+const ask = (code: string, fields: Record<string, string>) => get(`/shop/edit/${code}?${new URLSearchParams({ check: "1", ...fields })}`);
+
+test("the owner changes the price and the stock of a product after one Yes", async () => {
+  assert.match((await get("/shop")).body, /href="\/shop\/edit\/BK-002"/);
+  const form = (await get("/shop/edit/BK-002")).body;
+  assert.match(form, /name="price" value="1500"/);
+  assert.match(form, /name="stock BK-002-42" value="2"/);
+  const question = await ask("BK-002", { price: "1400", "stock BK-002-40": "5", "stock BK-002-42": "0" });
+  assert.match(question.body, /₹1,500 → <b>₹1,400/);
+  assert.match(question.body, /2 → <b>5 pieces/);
+  assert.doesNotMatch(question.body, /big price change/);
+  assert.deepEqual([await count(), store.state.prices.get("a")], [2, "1500.00"]);
+  const fields = hidden(question.body);
+  await Promise.all([post("/shop/edit/BK-002", fields), post("/shop/edit/BK-002", fields)]);
+  assert.deepEqual([await count("BK-002-40"), await count(), (await pushes()).toSorted()], [5, 0, [-2, 3]]);
+  assert.deepEqual([store.state.prices.get("a"), store.state.prices.get("b"), store.state.prices.get("c")], ["1400.00", "1400.00", "1500.00"]);
+  assert.ok(woken > 0);
+  assert.match((await get("/shop/edit/BK-002?saved=1")).body, /Saved\.[^]*name="price" value="1400"/);
+  const home = (await get("/shop")).body;
+  assert.match(home, /Stock changed: 2 pieces → 5 pieces/);
+  await post(home.match(/\/shop\/undo\/\d+/)![0]);
+  assert.equal(await count(), 2);
+});
+
+test("a sale while the owner is looking is not overwritten", async () => {
+  const fields = hidden((await ask("BK-002", { price: "1500", "stock BK-002-40": "3", "stock BK-002-42": "9" })).body);
+  assert.equal(fields.price, undefined);
+  await recordStock(pool, { source: "online_sale", sku: "BK-002-42", quantity: 1, reference: "line:1" });
+  assert.match((await post("/shop/edit/BK-002", fields)).body, /did not change size 42/);
+  assert.deepEqual([await count("BK-002-40"), await count()], [3, 1]);
+});
+
+test("wrong answers, a silent Shopify and strangers change nothing", async () => {
+  const same = { price: "1500", "stock BK-002-40": "2", "stock BK-002-42": "2" };
+  assert.match((await ask("BK-002", same)).body, /Nothing is different/);
+  for (const price of ["", "0", "-5", "12.5", "x", "9999999"]) assert.match((await ask("BK-002", { ...same, price })).body, /whole rupees/);
+  for (const stock of ["", "-1", "1.5", "1000", "x"]) assert.match((await ask("BK-002", { ...same, "stock BK-002-42": stock })).body, /pieces of size 42/);
+  assert.match((await ask("BK-002", { ...same, price: "150" })).body, /big price change/);
+  const fields = hidden((await ask("BK-002", { ...same, price: "1400", "stock BK-002-42": "7" })).body);
+  assert.match((await post("/shop/edit/BK-002", fields, "")).body, /type="password"/);
+  store.state.pricesDown = true;
+  assert.equal((await post("/shop/edit/BK-002", fields)).statusCode, 502);
+  assert.match((await get("/shop/edit/BK-002")).body, /can’t read the price/);
+  assert.deepEqual([await count(), store.state.prices.get("a")], [2, "1500.00"]);
+  // Stock can still be changed while the price cannot be read.
+  await post("/shop/edit/BK-002", hidden((await ask("BK-002", { "stock BK-002-40": "2", "stock BK-002-42": "4" })).body));
+  assert.equal(await count(), 4);
+  assert.equal((await get("/shop/edit/BK-999")).headers.location, "/shop");
+});
+
+test("fabric is changed by its price for 10 cm and its metres", async () => {
+  await pool.query("INSERT INTO products (code, name) VALUES ('BK-010', 'Maroon Fabric')");
+  await pool.query("INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id) VALUES (2, 'BK-010', '10 cm', 'c')");
+  await pool.query("INSERT INTO stock_levels (variant_id) SELECT id FROM variants WHERE sku = 'BK-010'");
+  await recordStock(pool, { source: "stock_in", sku: "BK-010", quantity: 125, reference: "opening" });
+  store.state.prices.set("c", "25.00");
+  assert.match((await get("/shop/edit/BK-010")).body, /value="12\.5"/);
+  assert.match((await ask("BK-010", { price: "25", "stock BK-010": "lots" })).body, /as a number/);
+  const question = (await ask("BK-010", { price: "30", "stock BK-010": "11.28 m" })).body;
+  assert.match(question, /₹300 a metre/);
+  assert.match(question, /12\.5 m → <b>11\.2 m/);
+  await post("/shop/edit/BK-010", hidden(question));
+  assert.deepEqual([await count("BK-010"), store.state.prices.get("c"), store.state.prices.get("a")], [112, "30.00", "1500.00"]);
+  await post("/shop/edit/BK-010", hidden((await ask("BK-010", { price: "30", "stock BK-010": "0" })).body));
+  assert.equal(await count("BK-010"), 0);
 });

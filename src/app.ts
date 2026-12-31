@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { colourGroups } from "./colours.js";
 import { stockCheck } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
 import { type Shopify, ShopifyError } from "./shopify.js";
@@ -38,6 +39,7 @@ interface AppOptions {
   categories?: ReadonlyMap<string, string>;
   /** The same for each information page, by name. */
   pages?: ReadonlyMap<string, string>;
+  videos?: ReadonlyMap<string, string>;
   /** Whether Shopify agreed to send order alerts. Only used while stock sync is on. */
   orderAlerts?: () => string;
 }
@@ -72,6 +74,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       listings: Object.fromEntries(options.listings ?? []),
       categories: Object.fromEntries(options.categories ?? []),
       pages: Object.fromEntries(options.pages ?? []),
+      videos: Object.fromEntries(options.videos ?? []),
     };
     if (!shopify) return { shopify: "not_set_up", ...rest };
     if (options.webhook && (!lastStockCheck || Date.now() - lastStockCheck.at > SHOPIFY_CHECK_EVERY_MS)) {
@@ -84,6 +87,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
     const sync = options.webhook && {
       orderAlerts: options.orderAlerts?.() ?? "unknown",
       stock: await lastStockCheck?.result,
+      colours: await colourGroups(pool),
     };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {
       const result = shopify.checkConnection().then(

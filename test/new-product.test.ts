@@ -4,7 +4,7 @@ import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import sharp from "sharp";
 import { buildApp } from "../src/app.js";
-import { sendColours } from "../src/colours.js";
+import { colourGroups, sendColours } from "../src/colours.js";
 import { startAdding } from "../src/new-product.js";
 import { freshDatabase } from "./database.js";
 import { fakeShopify } from "./fake-shopify.js";
@@ -257,11 +257,14 @@ test("another colour is its own product, shown together with the first one", asy
   assert.deepEqual([errors, await stock()], [[], ["BK-004:124", "BK-005:90"]]);
 
   // Shopify being down for a moment only delays it.
+  assert.deepEqual(await colourGroups(pool), { "BK-004+BK-005": "waiting" });
   store.state.coloursDown = true;
   await assert.rejects(sendColours(pool, store.shopify));
   store.state.coloursDown = false;
   await sendColours(pool, store.shopify);
   assert.deepEqual([website("BK-004"), website("BK-005")], [["Maroon", ["BK-004", "BK-005"]], ["Blue", ["BK-004", "BK-005"]]]);
+
+  assert.deepEqual(await colourGroups(pool), { "BK-004+BK-005": "saved_in_shopify" });
 
   // Nothing is sent twice.
   store.state.metafields.clear();

@@ -174,7 +174,46 @@ export class Shopify {
   }
 
   /** Uploads a JPEG and returns the address Shopify uses to attach it to a product. */
-  async uploadPhoto(filename: string, photo: Buffer): Promise<string> {
+  uploadPhoto(filename: string, photo: Buffer): Promise<string> {
+    return this.#upload({ filename, mimeType: "image/jpeg", resource: "IMAGE" }, photo);
+  }
+
+  /** Puts an mp4 in the store's Files. Shopify then prepares it in the background. */
+  async addVideo(filename: string, alt: string, video: Buffer): Promise<void> {
+    const originalSource = await this.#upload(
+      { filename, mimeType: "video/mp4", resource: "VIDEO", fileSize: String(video.length) }, video);
+    const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+      `mutation AddVideo($files: [FileCreateInput!]!) {
+         result: fileCreate(files: $files) { files { id } userErrors { field message } }
+       }`,
+      { files: [{ originalSource, filename, alt, contentType: "VIDEO" }] },
+    );
+    throwUserErrors(result.userErrors);
+  }
+
+  /** A video in the store's Files, with the address of its sharpest mp4 once Shopify has prepared it. */
+  async readVideo(filename: string): Promise<{ status: string; address?: string } | undefined> {
+    const { files } = await this.query<{
+      files: { nodes: { fileStatus?: string; sources?: { url: string; format: string; width: number }[] }[] };
+    }>(
+      `query Video($search: String!) {
+         files(first: 5, query: $search) {
+           nodes { ... on Video { fileStatus sources { url format width } } }
+         }
+       }`,
+      { search: `filename:"${filename}" AND media_type:VIDEO` },
+    );
+    const videos = files.nodes.filter((node) => node.fileStatus);
+    const video = videos.find((node) => node.fileStatus === "READY") ?? videos.find((node) => node.fileStatus !== "FAILED");
+    if (!video) return undefined;
+    const best = (video.sources ?? []).filter((x) => x.format === "mp4").sort((a, b) => b.width - a.width)[0];
+    return { status: video.fileStatus!, address: best?.url };
+  }
+
+  async #upload(
+    file: { filename: string; mimeType: string; resource: "IMAGE" | "VIDEO"; fileSize?: string },
+    content: Buffer,
+  ): Promise<string> {
     const { result } = await this.query<{
       result: {
         stagedTargets: { url: string; resourceUrl: string; parameters: { name: string; value: string }[] }[];
@@ -187,20 +226,20 @@ export class Shopify {
            userErrors { field message }
          }
        }`,
-      { input: [{ filename, mimeType: "image/jpeg", httpMethod: "POST", resource: "IMAGE" }] },
+      { input: [{ ...file, httpMethod: "POST" }] },
     );
     throwUserErrors(result.userErrors);
     const target = result.stagedTargets[0]!;
     const form = new FormData();
     for (const { name, value } of target.parameters) form.append(name, value);
     // The storage service ignores any field that comes after the file.
-    form.append("file", new Blob([new Uint8Array(photo)], { type: "image/jpeg" }), filename);
+    form.append("file", new Blob([new Uint8Array(content)], { type: file.mimeType }), file.filename);
     const response = await this.#fetch(target.url, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(TIMEOUT_MS * 4),
     });
-    if (!response.ok) throw new ShopifyError(`Photo upload failed with HTTP ${response.status}`);
+    if (!response.ok) throw new ShopifyError(`Upload of ${file.filename} failed with HTTP ${response.status}`);
     return target.resourceUrl;
   }
 
@@ -446,6 +485,41 @@ export class Shopify {
         { metafields: metafields.slice(at, at + 24) },
       );
       throwUserErrors(result.userErrors);
+    }
+  }
+
+  /** The price customers pay for each of these items now, by inventory item. */
+  async readPrices(items: string[]): Promise<Map<string, { product: string; variant: string; price: string }>> {
+    const { nodes } = await this.query<{
+      nodes: ({ id: string; variant: { id: string; price: string; product: { id: string } } | null } | null)[];
+    }>(
+      "query Prices($ids: [ID!]!) { nodes(ids: $ids) { ... on InventoryItem { id variant { id price product { id } } } } }",
+      { ids: items },
+    );
+    return new Map(nodes.flatMap((n) => (n?.variant
+      ? [[n.id, { product: n.variant.product.id, variant: n.variant.id, price: n.variant.price }] as const] : [])));
+  }
+
+  /** Gives every size of one product the same price, in rupees. Safe to repeat. */
+  async changePrice(items: string[], price: number): Promise<void> {
+    const saved = [...(await this.readPrices(items)).values()];
+    if (saved.length !== items.length || new Set(saved.map((s) => s.product)).size !== 1) {
+      throw new ShopifyError("Shopify does not have every size of this product");
+    }
+    const { result } = await this.query<{
+      result: { productVariants: { price: string }[] | null; userErrors: { message: string }[] };
+    }>(
+      `mutation ChangePrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+         result: productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+           productVariants { price }
+           userErrors { field message }
+         }
+       }`,
+      { productId: saved[0]!.product, variants: saved.map(({ variant }) => ({ id: variant, price: String(price) })) },
+    );
+    throwUserErrors(result.userErrors);
+    if (result.productVariants?.length !== items.length || result.productVariants.some((v) => Number(v.price) !== price)) {
+      throw new ShopifyError("Shopify did not keep the new price");
     }
   }
 

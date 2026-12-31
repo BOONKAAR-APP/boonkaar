@@ -17,7 +17,11 @@ const ALREADY_IN_SHOPIFY: readonly string[] = ["online_sale", "online_cancel"];
 export type StockEvent =
   | { source: keyof typeof DIRECTION; sku: string; quantity: number; reference: string }
   /** An approved count correction. `change` may be positive or negative. */
-  | { source: "correction"; sku: string; change: number; reference: string };
+  | {
+      source: "correction"; sku: string; change: number; reference: string;
+      /** The count the owner was looking at. Nothing changes when a sale has moved it since. */
+      expected?: number;
+    };
 
 export interface Movement {
   id: string;
@@ -32,6 +36,7 @@ export type StockResult =
   /** The same reference was already used for a different quantity. */
   | { status: "conflict"; movement: Movement }
   | { status: "insufficient"; sku: string; available: number; requested: number }
+  | { status: "moved"; sku: string; available: number }
   | { status: "unknown_sku"; sku: string };
 
 export type UndoResult = StockResult | { status: "unknown_movement" } | { status: "cannot_undo" };
@@ -87,6 +92,9 @@ export async function recordStock(pool: pg.Pool, event: StockEvent): Promise<Sto
         status: earlier.change === change ? "duplicate" : "conflict",
         movement: toMovement(event.sku, earlier),
       };
+    }
+    if (event.source === "correction" && event.expected !== undefined && event.expected !== level.available) {
+      return { status: "moved", sku: event.sku, available: level.available };
     }
     return apply(client, level, event.sku, change, event.source, event.reference);
   });
