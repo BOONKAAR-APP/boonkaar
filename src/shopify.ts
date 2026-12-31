@@ -449,6 +449,41 @@ export class Shopify {
     }
   }
 
+  /** The price customers pay for each of these items now, by inventory item. */
+  async readPrices(items: string[]): Promise<Map<string, { product: string; variant: string; price: string }>> {
+    const { nodes } = await this.query<{
+      nodes: ({ id: string; variant: { id: string; price: string; product: { id: string } } | null } | null)[];
+    }>(
+      "query Prices($ids: [ID!]!) { nodes(ids: $ids) { ... on InventoryItem { id variant { id price product { id } } } } }",
+      { ids: items },
+    );
+    return new Map(nodes.flatMap((n) => (n?.variant
+      ? [[n.id, { product: n.variant.product.id, variant: n.variant.id, price: n.variant.price }] as const] : [])));
+  }
+
+  /** Gives every size of one product the same price, in rupees. Safe to repeat. */
+  async changePrice(items: string[], price: number): Promise<void> {
+    const saved = [...(await this.readPrices(items)).values()];
+    if (saved.length !== items.length || new Set(saved.map((s) => s.product)).size !== 1) {
+      throw new ShopifyError("Shopify does not have every size of this product");
+    }
+    const { result } = await this.query<{
+      result: { productVariants: { price: string }[] | null; userErrors: { message: string }[] };
+    }>(
+      `mutation ChangePrice($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+         result: productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+           productVariants { price }
+           userErrors { field message }
+         }
+       }`,
+      { productId: saved[0]!.product, variants: saved.map(({ variant }) => ({ id: variant, price: String(price) })) },
+    );
+    throwUserErrors(result.userErrors);
+    if (result.productVariants?.length !== items.length || result.productVariants.some((v) => Number(v.price) !== price)) {
+      throw new ShopifyError("Shopify did not keep the new price");
+    }
+  }
+
   /** Takes a product out of draft. It appears wherever it has been put, such as the website. */
   async activate(id: string): Promise<void> {
     const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(

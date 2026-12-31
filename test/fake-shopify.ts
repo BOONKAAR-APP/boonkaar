@@ -8,6 +8,8 @@ export function fakeShopify() {
     channels: [] as string[],
     /** By inventory item, what the theme can read. */
     metafields: new Map<string, Record<string, string>>(), coloursDown: false,
+    /** By inventory item. */
+    prices: new Map<string, string>(), pricesDown: false,
   };
   const shopify = new Shopify({ store: "s", clientId: "id", clientSecret: "x" }, (async (url: string, init: RequestInit) => {
     const json = (data: unknown) => new Response(JSON.stringify({ data }));
@@ -40,6 +42,19 @@ export function fakeShopify() {
     if (query.startsWith("query Owners")) {
       if (state.coloursDown) return new Response("", { status: 503 });
       return json({ nodes: v.ids.map((id: string) => (id === "item-gone" ? null : { variant: { product: { id: `product-of-${id}` } } })) });
+    }
+    if (query.startsWith("query Prices")) {
+      if (state.pricesDown) return new Response("", { status: 503 });
+      return json({ nodes: v.ids.map((id: string) => (state.prices.has(id)
+        ? { id, variant: { id: `variant-of-${id}`, price: state.prices.get(id), product: { id: "product" } } } : null)) });
+    }
+    if (query.startsWith("mutation ChangePrice")) {
+      assert.equal(v.productId, "product");
+      for (const x of v.variants) {
+        assert.deepEqual(Object.keys(x), ["id", "price"]);
+        state.prices.set(x.id.slice("variant-of-".length), `${x.price}.00`);
+      }
+      return json({ result: { userErrors: [], productVariants: v.variants.map((x: any) => ({ price: `${x.price}.00` })) } });
     }
     if (query.startsWith("mutation SaveColours")) {
       assert.ok(v.metafields.length <= 25);

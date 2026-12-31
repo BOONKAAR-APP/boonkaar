@@ -40,7 +40,7 @@ const app = buildApp(pool, {
   pages,
   orderAlerts: () => orderAlerts,
   // Shop sales change the website count, so these work only while stock sync is on.
-  shopPage: worker && password ? { password, onChanged: worker.wake, newProducts: adding } : undefined,
+  shopPage: worker && password ? { password, onChanged: worker.wake, shopify, newProducts: adding } : undefined,
   whatsApp: worker && whatsApp && { settings: whatsApp, onSaved: worker.wake },
   webhook: worker && settings && {
     secret: settings.clientSecret,
