@@ -10,6 +10,7 @@
     assign chosen = variant.inventory_quantity | at_most: 10 | at_least: 1
   endif
   assign cost = variant.price | times: chosen
+  assign quick = '10,20,50,100' | split: ','
   assign left = variant.inventory_quantity | divided_by: 10.0 | append: '' | replace: '.0', ''
 -%}
 <input type="hidden" name="id" value="{{ variant.id }}">
@@ -20,6 +21,14 @@
     <select id="length-{{ variant.id }}" name="quantity">{% render 'length-options', variant: variant, chosen: chosen %}</select>
     <button type="button" data-by="1" aria-label="{{ 'length.more' | t }}" hidden>+</button>
   </div>
+  <div class="quick" role="group" aria-label="{{ 'length.quick' | t }}" hidden>
+    {%- for choice in quick -%}
+      {%- assign pieces = choice | plus: 0 -%}
+      {%- if limited == false or pieces <= variant.inventory_quantity -%}
+        <button type="button" data-to="{{ pieces }}">{{ pieces | divided_by: 10 }} m</button>
+      {%- endif -%}
+    {%- endfor -%}
+  </div>
   {%- if limited -%}<small>{{ 'length.left' | t: metres: left }}</small>{%- endif -%}
   <output class="price" for="length-{{ variant.id }}" hidden>{{ 'length.total' | t }} <strong>{{ cost | money_without_trailing_zeros }}</strong></output>
 </length-picker>
@@ -27,8 +36,10 @@
   customElements.get('length-picker') || customElements.define('length-picker', class extends HTMLElement {
     connectedCallback() {
       const list = this.querySelector('select');
-      const steps = this.querySelectorAll('button');
+      const steps = this.querySelectorAll('[data-by]');
+      const quick = this.querySelectorAll('[data-to]');
       const show = () => {
+        for (const button of quick) button.setAttribute('aria-pressed', button.dataset.to === list.value);
         this.querySelector('strong').textContent = list.selectedOptions[0].dataset.cost;
         steps[0].disabled = list.selectedIndex === 0;
         steps[1].disabled = list.selectedIndex === list.length - 1;
@@ -40,6 +51,13 @@
           show();
         };
       }
+      for (const button of quick) {
+        button.onclick = () => {
+          list.value = button.dataset.to;
+          show();
+        };
+      }
+      this.querySelector('.quick').hidden = quick.length === 0;
       this.querySelector('output').hidden = false;
       list.onchange = show;
       show();
