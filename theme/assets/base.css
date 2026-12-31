@@ -72,6 +72,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px;font-wei
 .length{display:grid;gap:10px;width:min(100%,400px)}.length label{font-weight:600}
 .steps{display:flex}.steps select{flex:1;min-width:0;text-align:center;text-align-last:center}
 .steps button{width:56px;min-height:48px;border:1px solid var(--ink);background:#fff;font-size:24px;line-height:1;cursor:pointer}.steps button:first-child{border-right:0}.steps button:last-child{border-left:0}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.quick[hidden]{display:none}.quick button{min-height:44px;padding:0;border:1px solid var(--ink);background:#fff;cursor:pointer}.quick button[aria-pressed=true]{background:var(--ink);color:#fff}
 .steps button:disabled{color:#a39b97;cursor:not-allowed}
 .rte{max-width:68ch;overflow-wrap:break-word}.rte>*+*{margin-top:1em}.rte ul{padding-left:1.2em}.rte h2{font-size:28px}
 
