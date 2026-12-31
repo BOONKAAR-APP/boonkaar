@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import { buildApp } from "../src/app.js";
+import { checkProducts } from "../src/check-products.js";
 import { shopPassword } from "../src/shop-page.js";
 import { recordStock } from "../src/stock.js";
 import { freshDatabase } from "./database.js";
@@ -214,4 +215,28 @@ test("fabric is changed by its price for 10 cm and its metres", async () => {
   assert.deepEqual([await count("BK-010"), store.state.prices.get("c"), store.state.prices.get("a")], [112, "30.00", "1500.00"]);
   await post("/shop/edit/BK-010", hidden((await ask("BK-010", { price: "30", "stock BK-010": "0" })).body));
   assert.equal(await count("BK-010"), 0);
+});
+
+test("prices are shown, and those that look like typing mistakes are pointed out", async () => {
+  await pool.query("INSERT INTO products (code, name, design) SELECT c, c, '00000000-0000-4000-8000-000000000000' FROM unnest(ARRAY['BK-010', 'BK-011']) c");
+  await pool.query("INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id) VALUES (2, 'BK-010', '10 cm', 'c'), (3, 'BK-011', '10 cm', 'd')");
+  await pool.query("INSERT INTO stock_levels (variant_id, available) SELECT id, 125 FROM variants WHERE sku LIKE 'BK-01%'");
+  const warnings = async () => (await checkProducts(pool, store.shopify)).map((p) => p.warnings);
+  for (const item of ["c", "d"]) store.state.prices.set(item, "25.00");
+  assert.deepEqual(await warnings(), [[], [], []]);
+  const home = (await get("/shop")).body;
+  assert.match(home, /<p>₹1,500<\/p>/);
+  assert.match(home, /₹25 for 10 cm \(₹250 a metre\)/);
+
+  store.state.prices.set("d", "250.00");
+  store.state.prices.set("b", "1400.00");
+  await pool.query("UPDATE stock_levels SET available = 990 WHERE variant_id = (SELECT id FROM variants WHERE sku = 'BK-010')");
+  assert.deepEqual(await warnings(), [["sizes_cost_different"], ["long_roll", "colours_cost_different"], ["price_like_a_metre", "colours_cost_different"]]);
+  assert.match((await get("/shop")).body, /looks like the price of 1 metre/);
+  store.state.prices.delete("a");
+  assert.deepEqual((await warnings())[0], ["price_missing"]);
+  store.state.pricesDown = true;
+  const without = await get("/shop");
+  assert.equal(without.statusCode, 200);
+  assert.doesNotMatch(without.body, /₹/);
 });
