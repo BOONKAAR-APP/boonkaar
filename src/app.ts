@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { checkProducts } from "./check-products.js";
 import { colourGroups } from "./colours.js";
 import { stockCheck } from "./compare.js";
 import { registerShopifyWebhook, type WebhookOptions } from "./shopify-webhook.js";
@@ -60,6 +61,7 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
 
   // Anyone can open this, so it says only whether things work. Details go to the log.
   let lastStockCheck: { at: number; result: Promise<string> } | undefined;
+  let lastProductCheck: { at: number; result: Promise<unknown> } | undefined;
   let lastCheck: { at: number; result: Promise<string> } | undefined;
   app.get("/status", async (request) => {
     const { shopify } = options;
@@ -82,9 +84,21 @@ export function buildApp(pool: pg.Pool, options: AppOptions = {}): FastifyInstan
       });
       lastStockCheck = { at: Date.now(), result };
     }
+    if (options.webhook && (!lastProductCheck || Date.now() - lastProductCheck.at > SHOPIFY_CHECK_EVERY_MS)) {
+      // Says only what kind of thing looks unusual, never a price.
+      const result = checkProducts(pool, shopify).then(
+        (all) => Object.fromEntries(all.map((p) => [p.code, p.warnings.join(", ") || "looks_right"])),
+        (error: unknown) => {
+          request.log.error(error, "The products could not be checked");
+          return "failed";
+        },
+      );
+      lastProductCheck = { at: Date.now(), result };
+    }
     const sync = options.webhook && {
       orderAlerts: options.orderAlerts?.() ?? "unknown",
       stock: await lastStockCheck?.result,
+      products: await lastProductCheck?.result,
       colours: await colourGroups(pool),
     };
     if (!lastCheck || Date.now() - lastCheck.at > SHOPIFY_CHECK_EVERY_MS) {

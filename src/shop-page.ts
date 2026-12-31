@@ -1,8 +1,10 @@
 import { createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { coloursOf, joinColours, leaveColours } from "./colours.js";
+import { checkProducts, type ProductCheck, warningText } from "./check-products.js";
 import { EDIT_PATH, registerEditPages } from "./edit-product.js";
 import { amount, isByLength, metres, nameWithSize, readLength } from "./length.js";
 import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
@@ -16,6 +18,7 @@ const MIN_PASSWORD = 10;
 /** Wrong passwords allowed in the time below, from everyone together. People already logged in are not affected. */
 const MAX_WRONG = 10;
 const WRONG_FOR_MS = 15 * 60_000;
+const PRICE_WAIT_MS = 4_000;
 
 export interface ShopPageOptions {
   password: string;
@@ -134,7 +137,7 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
 
     scope.get(SHOP_PATH, async (request, reply) => {
       const { done } = request.query as { done?: string };
-      return html(reply, await homePage(pool, newProducts !== undefined, done));
+      return html(reply, await homePage(pool, newProducts !== undefined, done, shopify));
     });
 
     // The question. Nothing is saved until the owner taps Yes.
@@ -241,8 +244,30 @@ const sentence = (c: Change) => c.source === "correction"
   ? `Stock changed: ${amount(c.previous, c.size)} → ${amount(c.current, c.size)} of ${nameWithSize(c.name, c.size)}`
   : `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${amount(Math.abs(c.change), c.size)} of ${nameWithSize(c.name, c.size)}`;
 
-async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<string> {
-  const [sizes, changes, alerts, unfinished, saved] = await Promise.all([
+/** The page must open even when Shopify is slow or down, so then it is shown without prices. */
+async function pricesFor(pool: pg.Pool, shopify?: Shopify): Promise<Map<string, ProductCheck>> {
+  const checks = shopify
+    ? await Promise.race([
+        checkProducts(pool, shopify).catch((error: unknown) => {
+          console.error("The prices could not be read:", error);
+          return [];
+        }),
+        sleep(PRICE_WAIT_MS, [], { ref: false }),
+      ])
+    : [];
+  return new Map(checks.map((c) => [c.code, c]));
+}
+
+function priceLine(check?: ProductCheck): string {
+  if (!check) return "";
+  const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+  const { price, fabric, warnings } = check;
+  return (price === undefined ? "" : `<p>${rupees(price)}${fabric ? ` for 10 cm (${rupees(price * 10)} a metre)` : ""}</p>`)
+    + warnings.map((w) => `<p class="alert">${warningText(w)}</p>`).join("");
+}
+
+async function homePage(pool: pg.Pool, canAdd: boolean, done?: string, shopify?: Shopify): Promise<string> {
+  const [sizes, changes, alerts, unfinished, saved, prices] = await Promise.all([
     pool.query<Size>(`${SIZES} ORDER BY p.id, v.id`),
     recentChanges(pool),
     pool.query<{ id: string; message: string }>("SELECT id, message FROM alerts WHERE resolved_at IS NULL ORDER BY id LIMIT 20"),
@@ -254,6 +279,7 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
           [done],
         )
       : undefined,
+    pricesFor(pool, shopify),
   ]);
   const last = saved?.rows[0];
   const products = Map.groupBy(sizes.rows, (s) => s.code);
@@ -268,6 +294,7 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
         <div>
           <h2>${esc(list[0]!.name)}</h2>
           <p class="code">${esc(code)}</p>
+          ${priceLine(prices.get(code))}
           <div class="sizes">${list.map((s) => s.available
             ? `<a${isByLength(s.size) ? ' class="wide"' : ""} href="${SHOP_PATH}/change?kind=shop_sale&amp;sku=${encodeURIComponent(s.sku)}">${isByLength(s.size) ? `<b>${metres(s.available)}</b><span>left</span>` : `<b>${esc(s.size)}</b><span>${s.available} left</span>`}</a>`
             : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${isByLength(s.size) ? "0 m" : esc(s.size)}</b><span>none</span></a>`).join("")}</div>
