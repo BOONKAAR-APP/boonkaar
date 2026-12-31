@@ -101,8 +101,8 @@
     "film": {
       "type": "film",
       "settings": {
-        "address": "https://cdn.shopify.com/videos/c/vp/55a4e9805a0f4d558dcfb0bc63f7e286/55a4e9805a0f4d558dcfb0bc63f7e286.HD-720p-1.6Mbps-107374737.mp4",
-        "address_phone": "https://cdn.shopify.com/videos/c/vp/f6ec663f48664c53ab8b23be9d4031ca/f6ec663f48664c53ab8b23be9d4031ca.HD-1080p-2.5Mbps-107374772.mp4"
+        "address": "https://cdn.shopify.com/videos/c/vp/24a399ad54b947bf83ccf8ecd6e634b3/24a399ad54b947bf83ccf8ecd6e634b3.HD-720p-1.6Mbps-107439256.mp4",
+        "address_phone": "https://cdn.shopify.com/videos/c/vp/a99f4657c6844eba8f0209628f5edfa4/a99f4657c6844eba8f0209628f5edfa4.HD-1080p-2.5Mbps-107439314.mp4"
       }
     }
   },
