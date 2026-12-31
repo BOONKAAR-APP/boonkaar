@@ -1,3 +1,16 @@
+{%- liquid
+  comment
+    A length of fabric counts as one thing in the bag, not as its number of 10 cm pieces.
+  endcomment
+  assign in_bag = 0
+  for item in cart.items
+    if item.variant.title == '10 cm'
+      assign in_bag = in_bag | plus: 1
+    else
+      assign in_bag = in_bag | plus: item.quantity
+    endif
+  endfor
+-%}
 {%- if section.settings.announcement != blank -%}
   <div class="announce">{{ section.settings.announcement | escape }}</div>
 {%- endif -%}
@@ -17,7 +30,7 @@
     {%- if shop.customer_accounts_enabled -%}
       <a href="{{ routes.account_url }}" aria-label="{{ 'general.account' | t }}">{% render 'icon', name: 'account' %}</a>
     {%- endif -%}
-    <a href="{{ routes.cart_url }}" aria-label="{{ 'cart.title' | t }}, {{ cart.item_count }}">{% render 'icon', name: 'bag' %}{{ cart.item_count }}</a>
+    <a href="{{ routes.cart_url }}" aria-label="{{ 'cart.title' | t }}, {{ in_bag }}">{% render 'icon', name: 'bag' %}{{ in_bag }}</a>
   </div>
 </header>
 

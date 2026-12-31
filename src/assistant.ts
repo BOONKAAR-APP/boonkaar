@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { TEN_CM } from "./length.js";
 import { recordStock, undoMovement } from "./stock.js";
 import { type KnownProduct, understand } from "./understand.js";
 import type { OwnerMessage } from "./whatsapp-webhook.js";
@@ -187,11 +188,12 @@ async function knownProducts(pool: pg.Pool): Promise<KnownProduct[]> {
 
 async function stockList(pool: pg.Pool, code?: string, atMost?: number): Promise<string> {
   const { rows } = await pool.query<{ code: string; name: string; sizes: string }>(
-    `SELECT p.code, p.name, string_agg(v.size || ': ' || s.available, '\n' ORDER BY v.id) AS sizes
+    `SELECT p.code, p.name, string_agg(CASE WHEN v.size = $3 THEN trim_scale(s.available / 10.0) || ' m'
+       ELSE v.size || ': ' || s.available END, '\n' ORDER BY v.id) AS sizes
      FROM products p JOIN variants v ON v.product_id = p.id JOIN stock_levels s ON s.variant_id = v.id
      WHERE ($1::text IS NULL OR p.code = $1) AND ($2::int IS NULL OR s.available <= $2)
      GROUP BY p.id ORDER BY p.id LIMIT 25`,
-    [code ?? null, atMost ?? null],
+    [code ?? null, atMost ?? null, TEN_CM],
   );
   if (!rows.length) return atMost === undefined ? "There are no products yet." : `Every size has more than ${atMost} pieces.`;
   const list = rows.map((r) => `*${r.code}* ${r.name}\n${r.sizes}`).join("\n\n");

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
 import { inTransaction } from "./db.js";
+import { isByLength } from "./length.js";
 import { recordStock } from "./stock.js";
 import { type SavedProduct, type Shopify, WEBSITE } from "./shopify.js";
 
@@ -18,6 +19,8 @@ export interface Listing {
   /** In rupees. */
   price: number;
   sizes: { size: string; pieces: number }[];
+  /** What one piece weighs, for the courier. */
+  pieceGrams?: number;
   photos: { file: string; alt: string }[];
   /** True once the owner has approved showing it on the website. */
   showOnWebsite?: boolean;
@@ -33,7 +36,7 @@ export interface ListingEntry {
 
 /** The one size of a piece that is not made in sizes, such as a saree. */
 export const FREE_SIZE = "Free size";
-const skuOf = (code: string, size: string) => (size === FREE_SIZE ? code : `${code}-${size}`);
+const skuOf = (code: string, size: string) => (size === FREE_SIZE || isByLength(size) ? code : `${code}-${size}`);
 
 export async function readListings(folder: string): Promise<ListingEntry[]> {
   const entries = await readdir(folder, { withFileTypes: true }).catch(

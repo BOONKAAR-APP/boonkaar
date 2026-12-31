@@ -67,6 +67,7 @@ export interface Draft {
   price: number;
   photos: { source: string; alt: string }[];
   variants: { sku: string; size: string; available: number }[];
+  pieceGrams?: number;
 }
 
 export interface SavedProduct {
@@ -242,7 +243,10 @@ export class Shopify {
             sku,
             price: String(draft.price),
             inventoryPolicy: "DENY",
-            inventoryItem: { tracked: true },
+            inventoryItem: {
+              tracked: true,
+              ...(draft.pieceGrams && { measurement: { weight: { value: draft.pieceGrams, unit: "GRAMS" } } }),
+            },
             inventoryQuantities: [{ locationId, name: "available", quantity: available }],
           })),
         },

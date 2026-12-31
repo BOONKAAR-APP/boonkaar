@@ -1,3 +1,5 @@
+import { isByLength } from "./length.js";
+
 /** What the owner's message asks for. Fixed rules only: no AI decides a product, size or quantity. */
 export type Request =
   | { kind: "change"; change: "shop_sale" | "stock_in"; code: string; size: string; quantity: number }
@@ -46,6 +48,9 @@ function readChange(change: "shop_sale" | "stock_in", text: string, products: Kn
     return { kind: "ask", question: `Which product? Please write it again with the code.\n\n${choices.join("\n")}` };
   }
   const product = found[0]!;
+  if (product.sizes.some(isByLength)) {
+    return { kind: "ask", question: `${product.code} is fabric, which is counted in metres. Please change it on your shop page. I changed nothing.` };
+  }
   // Without the code, "BK-002-42" leaves the size behind.
   let rest = ` ${text.replace(/\bbk[\s-]*\d+/g, " ").replace(/-/g, " ")} `;
   const counts: number[] = [];

@@ -118,3 +118,28 @@ test("a short password keeps the page off", () => {
   assert.equal(shopPassword({ SHOP_PAGE_PASSWORD: "short" }), undefined);
   assert.equal(shopPassword({ SHOP_PAGE_PASSWORD: ` ${PASSWORD} ` }), PASSWORD);
 });
+
+test("fabric is sold and added in metres, in steps of 10 cm", async () => {
+  await pool.query("INSERT INTO products (code, name) VALUES ('BK-010', 'Maroon Fabric')");
+  await pool.query("INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id) VALUES (2, 'BK-010', '10 cm', 'c')");
+  await pool.query("INSERT INTO stock_levels (variant_id) SELECT id FROM variants WHERE sku = 'BK-010'");
+  await recordStock(pool, { source: "stock_in", sku: "BK-010", quantity: 125, reference: "opening" });
+  await pool.query("TRUNCATE shopify_pushes");
+  const ask = "/shop/change?kind=shop_sale&sku=BK-010";
+  assert.match((await get("/shop")).body, /<b>12\.5 m<\/b>/);
+  assert.match((await get(ask)).body, /How many metres did you sell/);
+  assert.match((await get(`${ask}&metres=13`)).body, /Only 12\.5 m is left/);
+  assert.match((await get(`${ask}&metres=lots`)).body, /as a number/);
+  // Cloth cut between two steps is counted as the longer one, so the website never offers too much.
+  assert.match((await get(`${ask}&metres=1.25`)).body, /12\.5 m → 11\.2 m/);
+  const question = (await get(`${ask}&metres=1,6`)).body;
+  assert.match(question, /Yes, 1\.6 m sold/);
+  assert.match(question, /metres=1\.7/);
+  const done = await post("/shop/change", fieldsOf(question));
+  assert.deepEqual([await count("BK-010"), await pushes()], [109, [-16]]);
+  const home = (await get(done.headers.location!)).body;
+  assert.match(home, /Maroon Fabric: 12\.5 m → 10\.9 m/);
+  assert.match(home, /Shop sale: 1\.6 m of Maroon Fabric</);
+  await post("/shop/change", fieldsOf((await get("/shop/change?kind=stock_in&sku=BK-010&metres=2.18")).body));
+  assert.equal(await count("BK-010"), 130);
+});

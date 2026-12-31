@@ -23,6 +23,12 @@
             "handle": "sambalpuri-dupattas"
           }
         },
+        "fabrics": {
+          "type": "category",
+          "settings": {
+            "handle": "sambalpuri-fabrics"
+          }
+        },
         "jackets": {
           "type": "category",
           "settings": {
@@ -34,6 +40,7 @@
         "kurtis",
         "sarees",
         "dupattas",
+        "fabrics",
         "jackets"
       ],
       "settings": {
