@@ -12,6 +12,7 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | `src/compare.ts` | Checks that the website and the stock register agree |
 | `src/site-pages.ts` | Puts the approved information pages, kept in `pages/`, on the website |
 | `src/shop-page.ts` | The owner's private phone page for shop sales and new stock |
+| `src/check-products.ts` | Points out prices and lengths that look like typing mistakes |
 | `src/edit-product.ts` | The part of that page for changing a product's price and stock |
 | `src/new-product.ts` | The pages where the owner adds a product, checks the preview and approves it |
 | `src/whatsapp.ts`, `src/whatsapp-webhook.ts` | Sends to and receives from the owner's WhatsApp |
