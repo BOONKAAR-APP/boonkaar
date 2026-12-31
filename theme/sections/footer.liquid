@@ -6,16 +6,6 @@
       <p>{% render 'whatsapp-link' %}</p>
       {% render 'follow-us' %}
     </div>
-    <div>
-      <h2>{{ 'general.shop' | t }}</h2>
-      <ul>
-        {%- for block in section.blocks -%}
-          {%- assign category = block.settings.collection | default: collections[block.settings.handle] -%}
-          {%- if category.id -%}<li {{ block.shopify_attributes }}><a href="{{ category.url }}">{{ category.title | escape }}</a></li>{%- endif -%}
-        {%- endfor -%}
-        <li><a href="{{ routes.all_products_collection_url }}">{{ 'general.all_products' | t }}</a></li>
-      </ul>
-    </div>
     {%- comment -%} Only pages and policies that exist are linked. {%- endcomment -%}
     {%- capture help -%}
       {%- assign handles = 'about-us,contact,faqs' | split: ',' -%}
@@ -46,16 +36,11 @@
 {
   "name": "Footer",
   "settings": [
-    { "type": "textarea", "id": "address", "label": "Shop name and address", "default": "Krishna Fashion World\nBirmaharajpur, Odisha, India" }
-  ],
-  "blocks": [
     {
-      "type": "category",
-      "name": "Category link",
-      "settings": [
-        { "type": "collection", "id": "collection", "label": "Category" },
-        { "type": "text", "id": "handle", "label": "Category address, used when no category is chosen above" }
-      ]
+      "type": "textarea",
+      "id": "address",
+      "label": "Shop name and address",
+      "default": "Krishna Fashion World\nBirmaharajpur, Odisha, India"
     }
   ]
 }

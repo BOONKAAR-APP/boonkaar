@@ -4,45 +4,6 @@
   "sections": {
     "footer": {
       "type": "footer",
-      "blocks": {
-        "kurtis": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-kurtis"
-          }
-        },
-        "sarees": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-sarees"
-          }
-        },
-        "dupattas": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-dupattas"
-          }
-        },
-        "fabrics": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-fabrics"
-          }
-        },
-        "jackets": {
-          "type": "category",
-          "settings": {
-            "handle": "mens-jackets"
-          }
-        }
-      },
-      "block_order": [
-        "kurtis",
-        "sarees",
-        "dupattas",
-        "fabrics",
-        "jackets"
-      ],
       "settings": {
         "address": "Krishna Fashion World\nBirmaharajpur, Odisha, India"
       }
