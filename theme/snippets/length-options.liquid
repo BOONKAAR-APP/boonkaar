@@ -1,0 +1,19 @@
+{%- doc -%}
+  The lengths a customer can choose for fabric. One piece of stock is 10 cm, so the value is the
+  number of 10 cm pieces and only whole steps of 10 cm can be ordered.
+  @param {variant} variant
+  @param {number} chosen
+{%- enddoc -%}
+{%- liquid
+  assign most = 300
+  if variant.inventory_management == 'shopify' and variant.inventory_policy == 'deny'
+    assign most = variant.inventory_quantity | at_most: 999
+  endif
+  assign most = most | at_least: chosen | at_least: 1
+-%}
+{%- for pieces in (1..most) -%}
+  {%- assign metres = pieces | divided_by: 10.0 | append: '' | replace: '.0', '' -%}
+  {%- assign cm = pieces | times: 10 -%}
+  {%- assign cost = pieces | times: variant.price -%}
+  <option value="{{ pieces }}" data-cost="{{ cost | money_without_trailing_zeros | strip_html | escape }}"{% if pieces == chosen %} selected{% endif %}>{{ 'length.option' | t: metres: metres, cm: cm }}</option>
+{%- endfor -%}

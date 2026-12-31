@@ -52,8 +52,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .facts{margin:0;width:100%}.facts div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 20px;padding:16px 0;border-top:1px solid var(--line)}.facts div:last-child{border-bottom:1px solid var(--line)}
 .facts dt{color:#6b4a45}.facts dd{margin:0}
 
-.tiles{display:flex;flex-wrap:wrap;gap:24px 16px;margin-top:28px}
-.tiles a{flex:1 1 max(150px,calc((100% - 48px)/4));min-width:0;color:var(--ink);text-decoration:none;line-height:1.3}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px 16px;margin-top:28px}
+.tiles a{color:var(--ink);text-decoration:none;line-height:1.3}
 .tiles a:hover{color:var(--red)}
 .tiles img{width:100%;aspect-ratio:4/5;object-fit:cover;margin-bottom:12px}
 
@@ -77,6 +77,10 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px;font-wei
 .sizes input:disabled+span{border-color:#a39b97;color:#6d6561;text-decoration:line-through;cursor:not-allowed}
 .sizes small{display:block;text-align:center;font-size:14px;color:var(--red);line-height:1.6}
 .buy form{width:100%;display:flex;flex-direction:column;gap:20px}.buy .button{width:min(100%,400px)}
+.length{display:grid;gap:10px;width:min(100%,400px)}.length label{font-weight:600}
+.steps{display:flex}.steps select{flex:1;min-width:0;text-align:center;text-align-last:center}
+.steps button{width:56px;min-height:48px;border:1px solid var(--ink);background:#fff;font-size:24px;line-height:1;cursor:pointer}.steps button:first-child{border-right:0}.steps button:last-child{border-left:0}
+.steps button:disabled{color:#a39b97;cursor:not-allowed}
 .rte{max-width:68ch;overflow-wrap:break-word}.rte>*+*{margin-top:1em}.rte ul{padding-left:1.2em}.rte h2{font-size:26px}.rte p+h2{margin-top:1.5em}
 
 .tools{display:flex;flex-wrap:wrap;gap:16px;align-items:start;margin-top:24px}
@@ -103,6 +107,7 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px;font-wei
 .foot ul{list-style:none;margin:0;padding:0}.foot li a{display:block;padding:8px 0;text-decoration:none}
 
 @media(max-width:760px){
+.tiles{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.tiles a:last-child:nth-child(odd){grid-column:span 2}.tiles a:last-child:nth-child(odd) img{aspect-ratio:8/5}
 .film video{aspect-ratio:9/14.4;mask-image:none}.film button{top:4px;right:8px;bottom:auto}
 .photos{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-right:calc(-1 * 16px)}.photos>*{flex:0 0 88%;min-width:0;scroll-snap-align:start}
 .split{grid-template-columns:minmax(0,1fr)}

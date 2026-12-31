@@ -1,10 +1,12 @@
 {%- doc -%}
-  Size choice and the Add to bag button. Each size is its own stock item.
+  Size choice, or length choice for fabric, and the Add to bag button. Each size is its own stock item.
   @param {product} product
 {%- enddoc -%}
 {%- form 'product', product -%}
   {%- if form.errors -%}<div class="note" role="alert">{{ form.errors | default_errors }}</div>{%- endif -%}
-  {%- if product.has_only_default_variant -%}
+  {%- if product.variants.first.title == '10 cm' and product.available -%}
+    {% render 'length-picker', variant: product.variants.first %}
+  {%- elsif product.has_only_default_variant -%}
     <input type="hidden" name="id" value="{{ product.variants.first.id }}">
   {%- else -%}
     <fieldset>
