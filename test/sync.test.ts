@@ -256,10 +256,26 @@ test("a refund without restocking changes nothing", async () => {
   assert.equal((await ledger()).M, 7);
 });
 
+test("an order for 1.6 m of fabric takes 1.6 m off the roll, and alerts speak in metres", async () => {
+  await pool.query("INSERT INTO products (code, name) VALUES ('BK-010', 'Fabric')");
+  await pool.query("INSERT INTO variants (product_id, sku, size) VALUES (2, 'BK-010', '10 cm')");
+  await pool.query("INSERT INTO stock_levels (variant_id) SELECT id FROM variants WHERE sku = 'BK-010'");
+  await recordStock(pool, { source: "stock_in", sku: "BK-010", quantity: 125, reference: "opening" });
+  const buy = (id: number, quantity: number) => ({ name: `#${id}`, line_items: [{ id, sku: "BK-010", quantity, variant_title: "10 cm" }] });
+  await send("orders/create", buy(21, 16), "f1");
+  await work();
+  const left = async () => (await pool.query("SELECT available FROM stock_levels JOIN variants ON id = variant_id WHERE sku = 'BK-010'")).rows[0].available;
+  assert.equal(await left(), 109);
+  await send("orders/create", buy(22, 110), "f2");
+  await work();
+  assert.equal(await left(), 109);
+  assert.match((await pool.query("SELECT message FROM alerts")).rows[0].message, /needs 11 m of BK-010, but only 10\.9 m/);
+});
+
 test("the comparison finds a lasting difference, tells the owner once and corrects nothing", async () => {
   store.counts.set("item-L", 3);
   const nothing = async () => {};
-  const expected = [{ sku: "BK-001-L", register: 4, website: 3 }];
+  const expected = [{ sku: "BK-001-L", size: "L", register: 4, website: 3 }];
   assert.deepEqual(await compareCounts(pool, store.shopify, nothing), expected);
   await compareCounts(pool, store.shopify, nothing);
   assert.equal((await alerts()).length, 1);

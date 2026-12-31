@@ -13,10 +13,14 @@
             {%- if item.image -%}{{ item.image | image_url: width: 300 | image_tag: loading: 'lazy' }}{%- else -%}<span></span>{%- endif -%}
             <div class="stack" style="gap: 8px">
               <h3><a href="{{ item.url }}">{{ item.product.title | escape }}</a></h3>
-              {%- unless item.product.has_only_default_variant -%}
+              {%- unless item.product.has_only_default_variant or item.variant.title == '10 cm' -%}
                 {%- for option in item.options_with_values -%}<p>{{ option.name | escape }}: {{ option.value | escape }}</p>{%- endfor -%}
               {%- endunless -%}
-              <label>{{ 'cart.pieces' | t }} <input class="qty" type="number" name="updates[]" min="0" value="{{ item.quantity }}"></label>
+              {%- if item.variant.title == '10 cm' -%}
+                <label>{{ 'length.label' | t }} <select name="updates[]" onchange="this.form.requestSubmit(this.form.elements.update)">{% render 'length-options', variant: item.variant, chosen: item.quantity %}</select></label>
+              {%- else -%}
+                <label>{{ 'cart.pieces' | t }} <input class="qty" type="number" name="updates[]" min="0" value="{{ item.quantity }}"></label>
+              {%- endif -%}
               <a href="{{ item.url_to_remove }}">{{ 'cart.remove' | t }}</a>
             </div>
             <p class="sum"><strong>{{ item.final_line_price | money_without_trailing_zeros }}</strong></p>

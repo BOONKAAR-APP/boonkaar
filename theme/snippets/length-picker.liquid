@@ -1,0 +1,50 @@
+{%- doc -%}
+  Lets a customer choose how much fabric to buy and shows the price of that length at once.
+  @param {variant} variant
+{%- enddoc -%}
+{%- liquid
+  assign chosen = 10
+  assign limited = false
+  if variant.inventory_management == 'shopify' and variant.inventory_policy == 'deny'
+    assign limited = true
+    assign chosen = variant.inventory_quantity | at_most: 10 | at_least: 1
+  endif
+  assign cost = variant.price | times: chosen
+  assign left = variant.inventory_quantity | divided_by: 10.0 | append: '' | replace: '.0', ''
+-%}
+<input type="hidden" name="id" value="{{ variant.id }}">
+<length-picker class="length">
+  <label for="length-{{ variant.id }}">{{ 'length.label' | t }}</label>
+  <div class="steps">
+    <button type="button" data-by="-1" aria-label="{{ 'length.less' | t }}" hidden>−</button>
+    <select id="length-{{ variant.id }}" name="quantity">{% render 'length-options', variant: variant, chosen: chosen %}</select>
+    <button type="button" data-by="1" aria-label="{{ 'length.more' | t }}" hidden>+</button>
+  </div>
+  {%- if limited -%}<small>{{ 'length.left' | t: metres: left }}</small>{%- endif -%}
+  <output class="price" for="length-{{ variant.id }}" hidden>{{ 'length.total' | t }} <strong>{{ cost | money_without_trailing_zeros }}</strong></output>
+</length-picker>
+<script>
+  customElements.get('length-picker') || customElements.define('length-picker', class extends HTMLElement {
+    connectedCallback() {
+      const list = this.querySelector('select');
+      const steps = this.querySelectorAll('button');
+      const show = () => {
+        this.querySelector('strong').textContent = list.selectedOptions[0].dataset.cost;
+        steps[0].disabled = list.selectedIndex === 0;
+        steps[1].disabled = list.selectedIndex === list.length - 1;
+      };
+      for (const step of steps) {
+        step.hidden = false;
+        step.onclick = () => {
+          list.selectedIndex = Math.min(Math.max(list.selectedIndex + Number(step.dataset.by), 0), list.length - 1);
+          show();
+        };
+      }
+      this.querySelector('output').hidden = false;
+      list.onchange = show;
+      show();
+      // The browser may bring back an earlier choice after the back button.
+      addEventListener('pageshow', show);
+    }
+  });
+</script>

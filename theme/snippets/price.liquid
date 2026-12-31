@@ -4,6 +4,7 @@
 {%- enddoc -%}
 {%- if product.price_varies -%}{{ 'product.from' | t }} {% endif -%}
 {{- product.price | money_without_trailing_zeros -}}
+{%- if product.variants.first.title == '10 cm' %} {{ 'length.per' | t }}{% endif -%}
 {%- if product.compare_at_price > product.price -%}
   <s class="was"><span class="hidden">{{ 'product.old_price' | t }}</span>{{ product.compare_at_price | money_without_trailing_zeros }}</s>
 {%- endif -%}

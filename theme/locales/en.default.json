@@ -28,6 +28,15 @@
     "question": "I have a question about {{ title }}:",
     "related": "You may also like"
   },
+  "length": {
+    "label": "Length",
+    "option": "{{ metres }} m ({{ cm }} cm)",
+    "per": "for 10 cm",
+    "total": "Price for this length:",
+    "left": "Up to {{ metres }} m, cut in one piece",
+    "less": "10 cm less",
+    "more": "10 cm more"
+  },
   "collection": {
     "empty": "New pieces are coming here soon."
   },
