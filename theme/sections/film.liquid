@@ -1,12 +1,22 @@
+{%- comment -%}
+  Plays the videos picked below. Until one is picked, it plays the weaving film from the address in the settings.
+  The address is used because a theme cannot name a video in Files without the whole page failing to load when it is missing.
+{%- endcomment -%}
 {%- liquid
   assign wide = section.settings.video
   assign phone = section.settings.video_phone | default: wide
+  assign wide_poster = 'weaving-wide.jpg' | asset_url
+  assign phone_poster = 'weaving-phone.jpg' | asset_url
 -%}
-{%- if wide -%}
+{%- capture wide_url -%}{%- if wide -%}{% render 'video-url', video: wide, most: 1920 %}{%- else -%}{{ section.settings.address }}{%- endif -%}{%- endcapture -%}
+{%- capture phone_url -%}{%- if phone -%}{% render 'video-url', video: phone, most: 1080 %}{%- else -%}{{ section.settings.address_phone | default: section.settings.address }}{%- endif -%}{%- endcapture -%}
+{%- if wide -%}{%- assign wide_poster = wide.preview_image | image_url: width: 1600 -%}{%- endif -%}
+{%- if phone -%}{%- assign phone_poster = phone.preview_image | image_url: width: 800 -%}{%- endif -%}
+{%- if wide_url != blank -%}
   <section class="film" aria-label="{{ section.settings.label | escape }}">
     <video muted loop playsinline preload="none" aria-label="{{ section.settings.label | escape }}"
-      data-wide="{% render 'video-url', video: wide, most: 1920 %}" data-wide-poster="{{ wide.preview_image | image_url: width: 1600 }}"
-      data-phone="{% render 'video-url', video: phone, most: 1080 %}" data-phone-poster="{{ phone.preview_image | image_url: width: 800 }}"></video>
+      data-wide="{{ wide_url | strip | escape }}" data-wide-poster="{{ wide_poster }}"
+      data-phone="{{ phone_url | strip | escape }}" data-phone-poster="{{ phone_poster }}"></video>
     <button type="button" data-play="{{ 'general.play' | t }}" data-pause="{{ 'general.pause' | t }}">{{ 'general.play' | t }}</button>
   </section>
   <script>
@@ -39,6 +49,8 @@
   "settings": [
     { "type": "video", "id": "video", "label": "Wide video, for computers" },
     { "type": "video", "id": "video_phone", "label": "Tall video, for phones", "info": "If empty, the wide video is used." },
+    { "type": "text", "id": "address", "label": "Address of the wide video", "info": "Used only while no video is picked above." },
+    { "type": "text", "id": "address_phone", "label": "Address of the tall video" },
     { "type": "text", "id": "label", "label": "What the video shows, for people who cannot see it", "default": "Animation: how a Sambalpuri saree is tied, dyed and woven" }
   ],
   "presets": [{ "name": "Video" }]
