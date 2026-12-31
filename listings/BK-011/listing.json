@@ -1,0 +1,38 @@
+{
+  "code": "BK-011",
+  "title": "Red Sambalpuri Cotton Men’s Jacket with Small White Motifs",
+  "handle": "red-sambalpuri-cotton-mens-jacket-with-small-white-motifs-bk-011",
+  "descriptionHtml": "<p>A classic red that goes with everything. This sleeveless cotton men’s jacket has small white Sambalpuri motifs in neat rows on a red base with fine darker lines, with a stand collar and five shiny black buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> red with white</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 40 and 42</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Red"
+  ],
+  "price": 1200,
+  "showOnWebsite": true,
+  "sizes": [
+    {
+      "size": "40",
+      "pieces": 1
+    },
+    {
+      "size": "42",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Small White Motifs, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Small White Motifs, back view"
+    },
+    {
+      "file": "3-close-up.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Small White Motifs, close view of the cloth and pocket"
+    }
+  ]
+}

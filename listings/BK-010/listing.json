@@ -1,0 +1,38 @@
+{
+  "code": "BK-010",
+  "title": "Royal Blue Sambalpuri Cotton Men’s Jacket with Patterned Stripes",
+  "handle": "royal-blue-sambalpuri-cotton-mens-jacket-with-patterned-stripes-bk-010",
+  "descriptionHtml": "<p>A bright royal blue made for celebrations. This sleeveless cotton men’s jacket has dark blue Sambalpuri stripes, some with white curling designs and some with pink and white checks, a patterned stand collar and five shiny black buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> royal blue with dark blue, white and pink</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 42 and 44</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Blue"
+  ],
+  "price": 1300,
+  "showOnWebsite": true,
+  "sizes": [
+    {
+      "size": "42",
+      "pieces": 1
+    },
+    {
+      "size": "44",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Royal blue Sambalpuri men’s jacket with patterned stripes, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Royal blue Sambalpuri men’s jacket, back view"
+    },
+    {
+      "file": "3-buttons-and-cloth.jpg",
+      "alt": "Buttons, pockets and striped pattern of the royal blue jacket, close view"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "code": "BK-013",
+  "title": "Bright Blue Sambalpuri Cotton Men’s Jacket with Black and White Squares",
+  "handle": "bright-blue-sambalpuri-cotton-mens-jacket-with-black-and-white-squares-bk-013",
+  "descriptionHtml": "<p>Bright, clean and easy to notice. This sleeveless cotton men’s jacket has black and white Sambalpuri check squares and white star-like motifs on a bright blue base, with a stand collar and five shiny black buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> bright blue with black and white</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 40 and 44</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Blue"
+  ],
+  "price": 2000,
+  "showOnWebsite": true,
+  "sizes": [
+    {
+      "size": "40",
+      "pieces": 1
+    },
+    {
+      "size": "44",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Bright Blue Sambalpuri Men’s Jacket with Black and White Squares, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Bright Blue Sambalpuri Men’s Jacket with Black and White Squares, back view"
+    },
+    {
+      "file": "3-close-up.jpg",
+      "alt": "Bright Blue Sambalpuri Men’s Jacket with Black and White Squares, close view of the cloth and pocket"
+    }
+  ]
+}

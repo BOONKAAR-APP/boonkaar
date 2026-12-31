@@ -1,0 +1,43 @@
+{
+  "code": "BK-007",
+  "title": "Red Sambalpuri Cotton Men’s Jacket with Multicolour Checks",
+  "handle": "red-sambalpuri-cotton-mens-jacket-with-multicolour-checks-bk-007",
+  "descriptionHtml": "<p>Bring the colours of Odisha to your festive look. This sleeveless cotton men’s jacket has yellow, green, blue and brown Sambalpuri check squares on a deep red base, with a neat stand collar and five shiny purple-toned buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> red with yellow, green, blue and brown</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 40 and 42</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Red"
+  ],
+  "price": 2200,
+  "showOnWebsite": true,
+  "colour": "Red",
+  "sizes": [
+    {
+      "size": "40",
+      "pieces": 1
+    },
+    {
+      "size": "42",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Red Sambalpuri men’s jacket with coloured check squares, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Red Sambalpuri men’s jacket, back view"
+    },
+    {
+      "file": "3-buttons.jpg",
+      "alt": "Buttons and check pattern of the red jacket, close view"
+    },
+    {
+      "file": "4-pocket.jpg",
+      "alt": "Lower pocket of the red jacket, close view"
+    }
+  ]
+}

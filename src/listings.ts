@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type pg from "pg";
+import { joinColours } from "./colours.js";
 import { inTransaction } from "./db.js";
 import { isByLength } from "./length.js";
 import { recordStock } from "./stock.js";
@@ -26,6 +27,10 @@ export interface Listing {
   showOnWebsite?: boolean;
   /** Raised by one when the owner approves a new title or description for a product already added. */
   revision?: number;
+  /** The colour's name where this product is shown with the same design in other colours. */
+  colour?: string;
+  /** The code of a product this one is another colour of. */
+  sameAs?: string;
 }
 
 /** An approved product and where its photos are kept. */
@@ -107,6 +112,11 @@ export async function syncListing(
   const draft = (await shopify.readProduct(listing.handle))!;
   const elsewhere = draft.channels.filter((c) => c !== WEBSITE);
   if (elsewhere.length) return { state: "needs_checking", problems: [`it would also show on ${elsewhere.join(", ")}`] };
+  // Only until it is first shown. After that the owner decides on the shop page.
+  if (listing.colour) {
+    await pool.query("UPDATE products SET colour = $2 WHERE code = $1 AND colour = ''", [listing.code, listing.colour]);
+  }
+  if (listing.sameAs) await joinColours(pool, listing.code, listing.sameAs);
   await shopify.putOnWebsite(draft.id);
   await shopify.activate(draft.id);
   const saved = await shopify.readProduct(listing.handle);
