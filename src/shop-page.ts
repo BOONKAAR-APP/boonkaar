@@ -238,10 +238,10 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
           <h2>${esc(list[0]!.name)}</h2>
           <p class="code">${esc(code)}</p>
           <div class="sizes">${list.map((s) => s.available
-            ? `<a href="${SHOP_PATH}/change?kind=shop_sale&amp;sku=${encodeURIComponent(s.sku)}">${isByLength(s.size) ? `<b>${metres(s.available)}</b><span>left</span>` : `<b>${esc(s.size)}</b><span>${s.available} left</span>`}</a>`
+            ? `<a${isByLength(s.size) ? ' class="wide"' : ""} href="${SHOP_PATH}/change?kind=shop_sale&amp;sku=${encodeURIComponent(s.sku)}">${isByLength(s.size) ? `<b>${metres(s.available)}</b><span>left</span>` : `<b>${esc(s.size)}</b><span>${s.available} left</span>`}</a>`
             : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${isByLength(s.size) ? "0 m" : esc(s.size)}</b><span>none</span></a>`).join("")}</div>
           <details><summary>${list.some((s) => isByLength(s.size)) ? "Add more metres" : "New pieces arrived"}</summary><div class="sizes">${list.map((s) =>
-            `<a class="add" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${isByLength(s.size) ? "metres" : esc(s.size)}</b></a>`).join("")}</div></details>
+            `<a class="add${isByLength(s.size) ? " wide" : ""}" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${isByLength(s.size) ? "metres" : esc(s.size)}</b></a>`).join("")}</div></details>
         </div>
       </section>`).join("") || "<p>There are no products yet.</p>"}
     ${canAdd ? `<h2 class="top">Add a product</h2>

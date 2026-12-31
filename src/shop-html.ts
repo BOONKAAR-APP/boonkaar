@@ -32,7 +32,7 @@ section img{width:96px;height:128px;object-fit:cover;object-position:top;flex:no
 .sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .sizes a{display:block;text-align:center;padding:8px 2px;border:2px solid #a80f1e;color:#a80f1e;text-decoration:none;min-height:48px}
 .sizes b{display:block;font-size:20px;line-height:1.2}.sizes span{font-size:13px}
-.sizes .empty{border-color:#b9aca6;color:#6b5d57}.sizes .add{border-color:#2b1029;color:#2b1029}
+.sizes .wide{grid-column:span 2}.sizes .empty{border-color:#b9aca6;color:#6b5d57}.sizes .add{border-color:#2b1029;color:#2b1029}
 summary{padding:12px 0;color:#2b1029;text-decoration:underline;cursor:pointer}
 button,.yes,.no{display:block;width:100%;min-height:54px;padding:13px;text-align:center;font:600 18px/1.4 system-ui,sans-serif;border:2px solid #a80f1e;background:#fff;color:#a80f1e;cursor:pointer;text-decoration:none;border-radius:0}
 .yes{background:#a80f1e;color:#fff;margin:16px 0 12px}.no{border-color:#2b1029;color:#2b1029}
