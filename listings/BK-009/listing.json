@@ -1,0 +1,38 @@
+{
+  "code": "BK-009",
+  "title": "Grey-Green Sambalpuri Cotton Men’s Jacket with Orange Motifs",
+  "handle": "grey-green-sambalpuri-cotton-mens-jacket-with-orange-motifs-bk-009",
+  "descriptionHtml": "<p>A quiet colour with a design people notice. This sleeveless cotton men’s jacket has orange star-like Sambalpuri motifs and white check squares in neat rows on a dark grey-green base, with a stand collar and five colourful buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> dark grey-green with orange, white and maroon</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 38 and 40</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Green"
+  ],
+  "price": 2000,
+  "showOnWebsite": true,
+  "sizes": [
+    {
+      "size": "38",
+      "pieces": 1
+    },
+    {
+      "size": "40",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Grey-green Sambalpuri men’s jacket with orange motifs and white squares, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Grey-green Sambalpuri men’s jacket, back view"
+    },
+    {
+      "file": "3-pocket-and-cloth.jpg",
+      "alt": "Lower pocket, button and motifs of the grey-green jacket, close view"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "code": "BK-012",
+  "title": "Red Sambalpuri Cotton Men’s Jacket with Maroon and Pink Stripes",
+  "handle": "red-sambalpuri-cotton-mens-jacket-with-maroon-and-pink-stripes-bk-012",
+  "descriptionHtml": "<p>Rich stripes for festive days. This sleeveless cotton men’s jacket has dark maroon Sambalpuri stripes with pink motifs and thin orange lines on a red base, with a stand collar and five shiny black buttons.</p><p>It has three pockets: one on the chest, and one at the bottom on each side. It is lined inside. Wear it over a plain kurta for a festival, puja or wedding, or over a shirt for a smart everyday look.</p><ul><li><strong>You get:</strong> 1 jacket (kurta and shirt not included)</li><li><strong>Fabric:</strong> cotton</li><li><strong>Colour:</strong> red with maroon, pink and orange</li><li><strong>Collar:</strong> stand collar</li><li><strong>Front:</strong> 5 buttons</li><li><strong>Pockets:</strong> 1 chest pocket and 2 lower pockets</li><li><strong>Sizes:</strong> 42 and 44</li></ul>",
+  "productType": "Men's Jacket",
+  "tags": [
+    "Men's Jacket",
+    "Sambalpuri",
+    "Red"
+  ],
+  "price": 1200,
+  "showOnWebsite": true,
+  "sizes": [
+    {
+      "size": "42",
+      "pieces": 1
+    },
+    {
+      "size": "44",
+      "pieces": 1
+    }
+  ],
+  "photos": [
+    {
+      "file": "1-front.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Maroon and Pink Stripes, front view"
+    },
+    {
+      "file": "2-back.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Maroon and Pink Stripes, back view"
+    },
+    {
+      "file": "3-close-up.jpg",
+      "alt": "Red Sambalpuri Men’s Jacket with Maroon and Pink Stripes, close view of the cloth and pocket"
+    }
+  ]
+}

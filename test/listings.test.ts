@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import { addAsDraft, type Listing, readListings, syncListing, syncWords } from "../src/listings.js";
+import { coloursOf, leaveColours } from "../src/colours.js";
 import { recordStock } from "../src/stock.js";
 import { fakeShopify } from "./fake-shopify.js";
 import { freshDatabase } from "./database.js";
@@ -128,4 +129,22 @@ test("mistakes in a listing file are refused", async () => {
     await assert.rejects(readListings(root), /^Error: Listing BK-001/);
   }
   assert.deepEqual(await readListings(join(root, "none")), []);
+});
+
+test("a listing that is another colour joins its design once, and can be taken out later", async () => {
+  const { shopify } = fakeShopify();
+  await write({ ...listing, showOnWebsite: true, colour: "Red" });
+  await mkdir(join(root, "BK-002"));
+  await write({ ...listing, code: "BK-002", handle: "kurti-set-bk-002", showOnWebsite: true, colour: "Blue", sameAs: "BK-001" }, "BK-002");
+  for (const n of ["1", "2"]) await writeFile(join(root, "BK-002", `${n}.jpg`), `blue photo ${n}`);
+  const syncAll = async () => {
+    for (const e of await readListings(root)) {
+      assert.equal((await syncListing(pool, shopify, e, true, noWait)).state, "on_website");
+    }
+  };
+  await syncAll();
+  assert.deepEqual((await coloursOf(pool, "BK-001")).map((c) => [c.code, c.colour]), [["BK-001", "Red"], ["BK-002", "Blue"]]);
+  await leaveColours(pool, "BK-002");
+  await syncAll();
+  assert.equal((await coloursOf(pool, "BK-001")).length, 1);
 });
