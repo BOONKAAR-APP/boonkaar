@@ -114,6 +114,43 @@ test("a saree is one size with the plain code, and can stay hidden until later",
   assert.deepEqual([store.state.saves, await stock()], [1, ["BK-004:2"]]);
 });
 
+const fabric = {
+  category: "fabric", title: "Maroon Sambalpuri Cotton Fabric", price: "25", metres: "12.47", grams: "145",
+  included: "Fabric in one piece, cut to the length you choose", fabric: "Cotton, 44 inches wide",
+};
+
+test("fabric is counted in 10 cm pieces, never more than the roll, and carries its weight", async () => {
+  const id = randomUUID();
+  assert.match((await get("/shop/new?category=fabric")).body, /name="metres"/);
+  await send(id, fabric, [["main", photo]]);
+  const preview = (await get(`/shop/new/${id}`)).body;
+  assert.match(preview, /₹25 for 10 cm, which is ₹250 a metre/);
+  assert.match(preview, /12\.4 m/);
+  assert.match((await get(`/shop/new/${id}/edit`)).body, /name="metres" value="12.4"/);
+  await post(`/shop/new/${id}/approve`, { version: versionOf(preview), show: "yes" });
+  await adding.idle();
+  assert.deepEqual([(await row(id)).state, await stock(), errors], ["on_website", ["BK-004:124"], []]);
+  const saved: any = [...store.state.products.values()][0];
+  assert.deepEqual(saved.tags, ["Sambalpuri", "Sambalpuri Fabric"]);
+  const [variant] = saved.variants;
+  assert.deepEqual([variant.optionValues[0].name, variant.price, variant.inventoryItem],
+    ["10 cm", "25", { tracked: true, measurement: { weight: { value: 14.5, unit: "GRAMS" } } }]);
+  assert.match((await get("/shop")).body, /<b>12\.4 m<\/b><span>left/);
+});
+
+test("fabric needs a usable length, and may wait for its weight", async () => {
+  const id = randomUUID();
+  for (const metres of ["", "0", "0.05", "1250", "abc"]) {
+    await send(id, { ...fabric, metres, grams: "" }, [["main", photo]]);
+    assert.match((await get(`/shop/new/${id}`)).body, /Still missing:<\/b> the length you have/, metres);
+  }
+  await send(id, { ...fabric, metres: "980 cm", grams: "" });
+  const body = (await get(`/shop/new/${id}`)).body;
+  assert.match(body, /9\.8 m/);
+  assert.match(body, /Not written yet/);
+  assert.match(body, /\/approve/);
+});
+
 test("missing details stop the yes, and nothing typed is lost", async () => {
   const id = randomUUID();
   await send(id, { ...kurti, price: "free", "pieces 40": "0", "pieces XL": "-2" });

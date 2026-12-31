@@ -1,11 +1,16 @@
 import type pg from "pg";
+import { isByLength, metres } from "./length.js";
 import { queueForShopify, recordStock } from "./stock.js";
 
 interface LineItem {
   id: number;
   sku: string | null;
   quantity: number;
+  /** The size. */
+  variant_title?: string | null;
 }
+/** Fabric in metres, everything else as a plain number. */
+const quantityOf = (line: LineItem, pieces = line.quantity) => (isByLength(line.variant_title) ? metres(pieces) : String(pieces));
 interface Order {
   name: string;
   line_items: LineItem[];
@@ -45,7 +50,7 @@ async function orderPlaced(pool: pg.Pool, order: Order): Promise<void> {
     });
     if (result.status === "insufficient") {
       await raiseAlert(pool, `oversold:${line.id}`,
-        `Order ${order.name} needs ${line.quantity} of ${sku}, but only ${result.available} ` +
+        `Order ${order.name} needs ${quantityOf(line)} of ${sku}, but only ${quantityOf(line, result.available)} ` +
         `should be left. Please check the shelf before you pack it.`);
     } else if (result.status === "unknown_sku") {
       await raiseAlert(pool, `unknown:${line.id}`,
@@ -77,7 +82,7 @@ async function itemsRefunded(pool: pg.Pool, refund: Refund): Promise<void> {
     // Shopify has put the returned piece back on sale. Take it off until its condition is checked.
     await queueForShopify(pool, sku, -item.quantity, `return-hold:${item.id}`);
     await raiseAlert(pool, `return:${item.id}`,
-      `${item.quantity} of ${sku} is marked as returned. Check its condition, then tell me ` +
+      `${quantityOf(item.line_item, item.quantity)} of ${sku} is marked as returned. Check its condition, then tell me ` +
       `whether it is good or damaged. It is not on sale until then.`);
   }
 }

@@ -2,6 +2,7 @@ import { createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
+import { amount, isByLength, metres, nameWithSize, readLength } from "./length.js";
 import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import { recordStock, undoMovement } from "./stock.js";
@@ -108,10 +109,14 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
 
     // The question. Nothing is saved until the owner taps Yes.
     scope.get(`${SHOP_PATH}/change`, async (request, reply) => {
-      const { sku = "", kind, pieces } = request.query as { sku?: string; kind?: string; pieces?: string };
+      const { sku = "", kind, pieces, metres: typed } = request.query as { sku?: string; kind?: string; pieces?: string; metres?: string };
       const size = await findSize(pool, sku);
       if (!size || !isKind(kind)) return reply.redirect(SHOP_PATH, 303);
-      return html(reply, changePage(size, kind, Number(pieces ?? 1)));
+      if (!isByLength(size.size)) return html(reply, changePage(size, kind, Number(pieces ?? 1)));
+      const length = readLength(typed, kind === "shop_sale" ? "up" : "down");
+      return html(reply, length && (kind === "stock_in" || length <= size.available)
+        ? changePage(size, kind, length)
+        : lengthPage(size, kind, typed));
     });
     scope.post(`${SHOP_PATH}/change`, async (request, reply) => {
       const { sku = "", kind, pieces, once = "" } = (request.body ?? {}) as Record<string, string>;
@@ -123,7 +128,7 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
       // `once` belongs to one question, so a second tap on Yes is not counted again.
       const result = await recordStock(pool, { source: kind, sku, quantity, reference: `page:${once}` });
       if (result.status === "insufficient") {
-        return html(reply.code(409), messagePage(`I changed nothing. ${size.name}, size ${size.size}, now has only ${count(result.available)}.`));
+        return html(reply.code(409), messagePage(`I changed nothing. ${nameWithSize(size.name, size.size)} now has only ${amount(result.available, size.size)}.`));
       }
       if (result.status !== "applied" && result.status !== "duplicate") {
         return html(reply.code(409), messagePage("I changed nothing. Please go back and try again."));
@@ -147,7 +152,7 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
       if (!change) return reply.redirect(SHOP_PATH, 303);
       const result = await undoMovement(pool, id, `page-undo:${id}`);
       if (result.status !== "applied" && result.status !== "duplicate") {
-        return html(reply.code(409), messagePage("I could not take that back, because those pieces have been sold since."));
+        return html(reply.code(409), messagePage("I could not take that back, because it has been sold since."));
       }
       onChanged();
       return reply.redirect(`${SHOP_PATH}?done=${result.movement.id}`, 303);
@@ -202,9 +207,8 @@ async function recentChanges(pool: pg.Pool): Promise<Change[]> {
   return rows;
 }
 
-const count = (pieces: number) => (pieces === 1 ? "1 piece" : `${pieces} pieces`);
 const sentence = (c: Change) =>
-  `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${count(Math.abs(c.change))} of ${c.name}, size ${c.size}`;
+  `${c.source === "shop_sale" ? "Shop sale" : "New stock"}: ${amount(Math.abs(c.change), c.size)} of ${nameWithSize(c.name, c.size)}`;
 
 async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<string> {
   const [sizes, changes, alerts, unfinished, saved] = await Promise.all([
@@ -223,10 +227,10 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
   const last = saved?.rows[0];
   const products = Map.groupBy(sizes.rows, (s) => s.code);
   return page(`
-    ${last ? `<p class="done" role="status"><b>Saved.</b> ${esc(last.name)}, size ${esc(last.size)}: ${last.previous} → ${last.current}. The website changes too.</p>` : ""}
+    ${last ? `<p class="done" role="status"><b>Saved.</b> ${esc(nameWithSize(last.name, last.size))}: ${isByLength(last.size) ? `${metres(last.previous)} → ${metres(last.current)}` : `${last.previous} → ${last.current}`}. The website changes too.</p>` : ""}
     ${alerts.rows.map((a) => `<form class="alert" method="post" action="${SHOP_PATH}/checked/${a.id}"><p><b>Please check:</b> ${esc(a.message)}</p><button>I have checked it</button></form>`).join("")}
     <h1>What did you sell?</h1>
-    <p>Tap the size. I will ask before I change anything.</p>
+    <p>Tap the size, or the metres for fabric. I will ask before I change anything.</p>
     ${[...products].map(([code, list]) => `
       <section>
         <img src="${SHOP_PATH}/photo/${esc(code)}" alt="" width="96" height="128" loading="lazy">
@@ -234,10 +238,10 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
           <h2>${esc(list[0]!.name)}</h2>
           <p class="code">${esc(code)}</p>
           <div class="sizes">${list.map((s) => s.available
-            ? `<a href="${SHOP_PATH}/change?kind=shop_sale&amp;sku=${encodeURIComponent(s.sku)}"><b>${esc(s.size)}</b><span>${s.available} left</span></a>`
-            : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${esc(s.size)}</b><span>none</span></a>`).join("")}</div>
-          <details><summary>New pieces arrived</summary><div class="sizes">${list.map((s) =>
-            `<a class="add" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${esc(s.size)}</b></a>`).join("")}</div></details>
+            ? `<a${isByLength(s.size) ? ' class="wide"' : ""} href="${SHOP_PATH}/change?kind=shop_sale&amp;sku=${encodeURIComponent(s.sku)}">${isByLength(s.size) ? `<b>${metres(s.available)}</b><span>left</span>` : `<b>${esc(s.size)}</b><span>${s.available} left</span>`}</a>`
+            : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${isByLength(s.size) ? "0 m" : esc(s.size)}</b><span>none</span></a>`).join("")}</div>
+          <details><summary>${list.some((s) => isByLength(s.size)) ? "Add more metres" : "New pieces arrived"}</summary><div class="sizes">${list.map((s) =>
+            `<a class="add${isByLength(s.size) ? " wide" : ""}" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${isByLength(s.size) ? "metres" : esc(s.size)}</b></a>`).join("")}</div></details>
         </div>
       </section>`).join("") || "<p>There are no products yet.</p>"}
     ${canAdd ? `<h2 class="top">Add a product</h2>
@@ -251,24 +255,49 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
 function changePage(size: Size, kind: Kind, asked: number): string {
   const sale = kind === "shop_sale";
   const most = sale ? size.available : 999;
-  if (!most) return messagePage(`${size.name}, size ${size.size}, has none left.`);
+  if (!most) return messagePage(`${nameWithSize(size.name, size.size)} has none left.`);
   const pieces = Number.isInteger(asked) ? Math.min(Math.max(asked, 1), most) : 1;
+  const fabric = isByLength(size.size);
+  const count = (n: number) => amount(n, size.size);
   const after = size.available + (sale ? -pieces : pieces);
   const step = (to: number, sign: string, label: string) => to < 1 || to > most
     ? `<span class="step off" aria-hidden="true">${sign}</span>`
-    : `<a class="step" aria-label="${label}" href="${SHOP_PATH}/change?kind=${kind}&amp;sku=${encodeURIComponent(size.sku)}&amp;pieces=${to}">${sign}</a>`;
+    : `<a class="step" aria-label="${label}" href="${SHOP_PATH}/change?kind=${kind}&amp;sku=${encodeURIComponent(size.sku)}&amp;${isByLength(size.size) ? `metres=${to / 10}` : `pieces=${to}`}">${sign}</a>`;
   return page(`
-    <h1>${sale ? "Sold in the shop?" : "New pieces arrived?"}</h1>
+    <h1>${sale ? "Sold in the shop?" : fabric ? "More metres arrived?" : "New pieces arrived?"}</h1>
     <section><img src="${SHOP_PATH}/photo/${esc(size.code)}" alt="" width="96" height="128">
-      <div><h2>${esc(size.name)}</h2><p class="big">Size ${esc(size.size)}</p></div></section>
-    <div class="count">${step(pieces - 1, "−", "One less")}<strong>${count(pieces)}</strong>${step(pieces + 1, "+", "One more")}</div>
-    <p class="big">Pieces for online sale: ${size.available} → ${after}</p>
+      <div><h2>${esc(size.name)}</h2>${fabric ? "" : `<p class="big">Size ${esc(size.size)}</p>`}</div></section>
+    <div class="count">${step(pieces - 1, "−", fabric ? "10 cm less" : "One less")}<strong>${count(pieces)}</strong>${step(pieces + 1, "+", fabric ? "10 cm more" : "One more")}</div>
+    <p class="big">${fabric ? `Metres for online sale: ${metres(size.available)} → ${metres(after)}` : `Pieces for online sale: ${size.available} → ${after}`}</p>
     <form method="post" action="${SHOP_PATH}/change">
       <input type="hidden" name="sku" value="${esc(size.sku)}"><input type="hidden" name="kind" value="${kind}">
       <input type="hidden" name="pieces" value="${pieces}"><input type="hidden" name="once" value="${randomUUID()}">
       <button class="yes">Yes, ${count(pieces)} ${sale ? "sold" : "arrived"}</button>
     </form>
     <a class="no" href="${SHOP_PATH}">No, go back</a>`);
+}
+
+/** Asks for a length. The next page asks for the Yes. `typed` is an answer that could not be used. */
+function lengthPage(size: Size, kind: Kind, typed?: string): string {
+  const sale = kind === "shop_sale";
+  if (sale && !size.available) return messagePage(`${size.name} has none left.`);
+  const problem = typed === undefined ? "" : sale && readLength(typed, "up")
+    ? `Only ${metres(size.available)} is left.`
+    : "Please write the metres as a number, for example 1.6";
+  return page(`
+    <h1>${sale ? "How many metres did you sell?" : "How many metres do you want to add?"}</h1>
+    <section><img src="${SHOP_PATH}/photo/${esc(size.code)}" alt="" width="96" height="128">
+      <div><h2>${esc(size.name)}</h2><p class="big">${metres(size.available)} left</p></div></section>
+    ${problem ? `<p class="alert" role="alert">${esc(problem)}</p>` : ""}
+    <form action="${SHOP_PATH}/change">
+      <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="sku" value="${esc(size.sku)}">
+      <label>Metres<span class="hint"><br>${sale
+        ? "For example 1.6. I count in steps of 10 cm, so 1.25 is counted as 1.3."
+        : "Only for this same roll. Add a new roll as a new product, so every customer gets one uncut piece."}</span>
+        <input name="metres" inputmode="decimal" maxlength="10" required autofocus value="${esc(typed ?? "")}"></label>
+      <button class="yes">Next</button>
+    </form>
+    <a class="no" href="${SHOP_PATH}">Go back</a>`);
 }
 
 const loginPage = (problem?: string) => page(`

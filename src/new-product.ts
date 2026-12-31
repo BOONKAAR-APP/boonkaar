@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import sharp from "sharp";
 import { inTransaction } from "./db.js";
+import { isByLength, metres, readLength, TEN_CM } from "./length.js";
 import { FREE_SIZE, type Listing, type ListingEntry, syncListing } from "./listings.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import type { Shopify } from "./shopify.js";
@@ -36,6 +37,7 @@ const KINDS: Record<string, Kind> = {
   kurti: { label: "Sambalpuri kurti", example: "Green Sambalpuri Cotton Kurti Set", included: "Kurti, pants and dupatta", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", "Kurti"] },
   saree: { label: "Sambalpuri saree", example: "Red Sambalpuri Cotton Saree", included: "Saree", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Saree"] },
   dupatta: { label: "Sambalpuri dupatta", example: "Yellow Sambalpuri Dupatta", included: "Dupatta", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Dupatta"] },
+  fabric: { label: "Sambalpuri fabric, sold by length", example: "Maroon Sambalpuri Cotton Fabric", included: "Fabric in one piece, cut to the length you choose", sizes: [TEN_CM], tags: ["Sambalpuri", "Sambalpuri Fabric"] },
   jacket: { label: "Men’s jacket", example: "Navy Men’s Jacket", included: "Jacket", sizes: [...NUMBERS, ...LETTERS], tags: ["Men's Jacket"] },
 };
 
@@ -49,7 +51,10 @@ interface NewProduct {
   fabric: string;
   colour: string;
   details: string;
+  /** For one piece, which is 10 cm of fabric. */
   price: number | null;
+  /** Fabric only. */
+  metre_grams: number | null;
   sizes: { size: string; pieces: number }[];
   code: string | null;
   show: boolean;
@@ -146,18 +151,19 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
     const whole = (value: string | undefined, most: number) =>
       value && /^\d{1,6}$/.test(value) && Number(value) >= 1 && Number(value) <= most ? Number(value) : undefined;
     const sizes = KINDS[category]!.sizes.flatMap((size) => {
-      const pieces = whole(fields[`pieces ${size}`], 999);
+      const pieces = isByLength(size) ? readLength(fields.metres, "down") : whole(fields[`pieces ${size}`], 999);
       return pieces ? [{ size, pieces }] : [];
     });
     await inTransaction(pool, async (client) => {
       const saved = await client.query(
-        `INSERT INTO new_products (id, category, title, included, fabric, colour, details, price, sizes)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        `INSERT INTO new_products (id, category, title, included, fabric, colour, details, price, sizes, metre_grams)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (id) DO UPDATE SET version = new_products.version + 1, category = $2, title = $3, included = $4,
-           fabric = $5, colour = $6, details = $7, price = $8, sizes = $9
+           fabric = $5, colour = $6, details = $7, price = $8, sizes = $9, metre_grams = $10
          WHERE new_products.state = 'draft'`,
         [id, category, text("title", 120).replace(/\s+/g, " "), text("included", 200), text("fabric", 100), text("colour", 100),
-          text("details", 2_000), whole(fields.price, 500_000) ?? null, JSON.stringify(sizes)]);
+          text("details", 2_000), whole(fields.price, 500_000) ?? null, JSON.stringify(sizes),
+          category === "fabric" ? whole(fields.grams, 5_000) ?? null : null]);
       if (!saved.rowCount) return;
       // A new main photo replaces the first one, and new other photos replace all the others.
       if (main.length) await client.query("DELETE FROM new_product_photos WHERE product_id = $1 AND position = 1", [id]);
@@ -215,10 +221,11 @@ const cleanPhoto = (photo: Buffer) =>
     .flatten({ background: "#fff" }).jpeg({ quality: 90 }).toBuffer();
 
 function missing(product: NewProduct & { photos: number[] }): string[] {
+  const fabric = product.category === "fabric";
   return [
     !product.title && "the name",
-    !product.price && "the price in whole rupees",
-    !product.sizes.length && "the number of pieces",
+    !product.price && (fabric ? "the price of 10 cm in whole rupees" : "the price in whole rupees"),
+    !product.sizes.length && (fabric ? "the length you have, from 0.1 to 99.9 metres" : "the number of pieces"),
     !product.photos.includes(1) && "the main photo",
   ].filter((m) => m !== false);
 }
@@ -238,6 +245,7 @@ export function toListing(product: Omit<NewProduct, "code"> & { code: string; ph
     tags: isSet ? ["Sambalpuri", "Kurti Set"] : kind.tags,
     price: product.price!,
     sizes: product.sizes,
+    ...(product.metre_grams && { pieceGrams: product.metre_grams / 10 }),
     photos: product.photos.map((position, i) => ({ file: `${code.toLowerCase()}-${position}.jpg`, alt: i ? `${title}, photo ${i + 1}` : title })),
     showOnWebsite: product.show,
   };
@@ -312,6 +320,8 @@ function formPage(category: string, id: string, saved?: NewProduct & { photos: n
     const now = saved?.sizes.find((s) => s.size === size)?.pieces ?? "";
     return `<label>${size === FREE_SIZE ? "How many pieces?" : esc(size)}<input name="pieces ${size}" value="${now}" type="number" inputmode="numeric" min="0" max="999" step="1"${size === FREE_SIZE ? " required" : ""}></label>`;
   };
+  const fabric = category === "fabric";
+  const length = saved?.sizes.find((s) => isByLength(s.size))?.pieces;
   const numbers = kind.sizes.filter((s) => NUMBERS.includes(s));
   const letters = kind.sizes.filter((s) => LETTERS.includes(s));
   const hasPhotos = Boolean(saved?.photos.includes(1));
@@ -325,13 +335,16 @@ function formPage(category: string, id: string, saved?: NewProduct & { photos: n
       <label>More photos<span class="hint"><br>${saved && saved.photos.length > 1 ? "Leave empty to keep these photos. New ones replace them all." : `Up to ${MAX_PHOTOS - 1}. You can leave this empty.`}</span>
         <input type="file" name="more" accept="image/jpeg,image/png,image/webp" multiple></label>
       ${field("title", "Name", saved?.title ?? "", `For example: ${kind.example}`, 'required maxlength="120"')}
-      ${field("price", "Price in rupees", saved?.price ? String(saved.price) : "", "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
+      ${field("price", fabric ? "Price of 10 cm, in rupees" : "Price in rupees", saved?.price ? String(saved.price) : "", fabric ? "For example, 25 for 10 cm means ₹250 a metre." : "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
       ${numbers.length ? `<h2 class="top">Pieces in each size</h2><p class="hint">Leave a size empty if you don’t have it. Count only the pieces kept for online sale.</p>
         <div class="pieces">${numbers.map(pieces).join("")}</div>
         <details${saved?.sizes.some((s) => LETTERS.includes(s.size)) ? " open" : ""}><summary>Sizes S, M, L, XL, XXL</summary><div class="pieces">${letters.map(pieces).join("")}</div></details>`
-        : pieces(FREE_SIZE)}
+        : fabric
+          ? field("metres", "How many metres do you have?", length ? String(length / 10) : "", "Measure the real length of this roll, for example 12.5. Add each roll as its own product, so every customer gets one uncut piece.", 'required inputmode="decimal" maxlength="10"')
+            + field("grams", "Weight of 1 metre, in grams", saved?.metre_grams ? String(saved.metre_grams) : "", "The courier needs this. You can weigh the whole roll and divide by its metres.", 'type="number" inputmode="numeric" min="1" max="5000" step="1"')
+          : pieces(FREE_SIZE)}
       ${field("included", "What does the customer get?", saved?.included ?? kind.included, "", 'maxlength="200"')}
-      ${field("fabric", "Fabric", saved?.fabric ?? "", "For example: Cotton", 'maxlength="100"')}
+      ${field("fabric", "Fabric", saved?.fabric ?? "", fabric ? "For example: Cotton, 44 inches wide" : "For example: Cotton", 'maxlength="100"')}
       ${field("colour", "Colour", saved?.colour ?? "", "For example: Red and black", 'maxlength="100"')}
       <label>Anything else to tell customers?<span class="hint"><br>You can leave this empty.</span><textarea name="details" maxlength="2000">${esc(saved?.details ?? "")}</textarea></label>
       <button class="yes">Show me the preview</button>
@@ -343,6 +356,7 @@ function formPage(category: string, id: string, saved?: NewProduct & { photos: n
 async function previewPage(pool: pg.Pool, product: NewProduct & { photos: number[] }): Promise<string> {
   const at = `${NEW_PATH}/${product.id}`;
   const lacks = missing(product);
+  const fabric = product.category === "fabric";
   const main = product.photos.includes(1)
     ? await sharp((await pool.query<{ photo: Buffer }>("SELECT photo FROM new_product_photos WHERE product_id = $1 AND position = 1", [product.id])).rows[0]!.photo).metadata()
     : undefined;
@@ -357,10 +371,11 @@ async function previewPage(pool: pg.Pool, product: NewProduct & { photos: number
     ${handmade ? '<p class="alert">You wrote that this is handmade or handloom. Use these words only if you can prove it with a supplier’s bill or a Handloom Mark.</p>' : ""}
     <div class="shots">${product.photos.map((p) => `<img src="${at}/photo/${p}?v=${product.version}" alt="Photo ${p}">`).join("")}</div>
     <h2 class="top">${esc(product.title)}</h2>
-    <p class="big">${product.price ? `₹${product.price.toLocaleString("en-IN")}` : ""}</p>
+    <p class="big">${product.price ? `₹${product.price.toLocaleString("en-IN")}${fabric ? ` for 10 cm, which is ₹${(product.price * 10).toLocaleString("en-IN")} a metre` : ""}` : ""}</p>
     <div class="words">${descriptionOf(product)}</div>
     <dl><dt>Category</dt><dd>${KINDS[product.category]!.label}</dd>
-      <dt>Pieces for online sale</dt><dd>${product.sizes.map((s) => `${esc(s.size)}: ${s.pieces}`).join("<br>")}</dd></dl>
+      <dt>${fabric ? "Length" : "Pieces"} for online sale</dt><dd>${product.sizes.map((s) => (fabric ? metres(s.pieces) : `${esc(s.size)}: ${s.pieces}`)).join("<br>")}</dd>
+      ${fabric ? `<dt>Weight of 1 metre</dt><dd>${product.metre_grams ? `${product.metre_grams} grams` : "Not written yet. The courier needs it."}</dd>` : ""}</dl>
     ${lacks.length ? "" : approve("yes", "Yes, put it on my website", "yes") + approve("no", "Add it, but keep it hidden", "no")}
     <a class="no" style="margin-top:12px" href="${at}/edit">Change something</a>
     <form method="post" action="${at}/delete"><button class="plain">Delete this product</button></form>`);
