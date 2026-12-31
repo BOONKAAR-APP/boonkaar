@@ -30,7 +30,7 @@ let orderAlerts = "setting_up";
 let retry: NodeJS.Timeout | undefined;
 let pagesRetry: NodeJS.Timeout | undefined;
 const adding = worker && shopify && password
-  ? startAdding(pool, shopify, { error: (error, message) => app.log.error(error, message) }, listings)
+  ? startAdding(pool, shopify, { error: (error, message) => app.log.error(error, message) }, listings, undefined, worker.wake)
   : undefined;
 const app = buildApp(pool, {
   logger: true,

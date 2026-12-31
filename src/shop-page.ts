@@ -2,6 +2,7 @@ import { createHmac, randomUUID, scryptSync, timingSafeEqual } from "node:crypto
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
+import { coloursOf, joinColours, leaveColours } from "./colours.js";
 import { amount, isByLength, metres, nameWithSize, readLength } from "./length.js";
 import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
@@ -101,6 +102,30 @@ export function registerShopPage(app: FastifyInstance, pool: pg.Pool, { password
     });
 
     if (newProducts) registerNewProductPages(scope, pool, newProducts);
+
+    // The colours of one design. Every colour keeps its own photos, price and stock.
+    scope.get(`${SHOP_PATH}/colours/:code`, async (request, reply) => {
+      const { saved } = request.query as { saved?: string };
+      const body = await coloursPage(pool, (request.params as { code: string }).code, newProducts !== undefined, saved === "1");
+      return body ? html(reply, body) : reply.redirect(SHOP_PATH, 303);
+    });
+    scope.post(`${SHOP_PATH}/colours/:code`, async (request, reply) => {
+      const { code } = request.params as { code: string };
+      const fields = (request.body ?? {}) as Record<string, string>;
+      const colours = await coloursOf(pool, code);
+      if (!colours.length) return reply.redirect(SHOP_PATH, 303);
+      if (fields.leave) {
+        if (colours.some((c) => c.code === fields.leave)) await leaveColours(pool, fields.leave);
+      } else {
+        for (const c of colours) {
+          const colour = fields[`colour ${c.code}`]?.trim().replace(/\s+/g, " ").slice(0, 100);
+          if (colour !== undefined) await pool.query("UPDATE products SET colour = $2 WHERE code = $1", [c.code, colour]);
+        }
+        if (fields.join && (await coloursOf(pool, fields.join)).length) await joinColours(pool, fields.join, code);
+      }
+      onChanged();
+      return reply.redirect(`${SHOP_PATH}/colours/${encodeURIComponent(code)}?saved=1`, 303);
+    });
 
     scope.get(SHOP_PATH, async (request, reply) => {
       const { done } = request.query as { done?: string };
@@ -242,6 +267,7 @@ async function homePage(pool: pg.Pool, canAdd: boolean, done?: string): Promise<
             : `<a class="empty" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>${isByLength(s.size) ? "0 m" : esc(s.size)}</b><span>none</span></a>`).join("")}</div>
           <details><summary>${list.some((s) => isByLength(s.size)) ? "Add more metres" : "New pieces arrived"}</summary><div class="sizes">${list.map((s) =>
             `<a class="add${isByLength(s.size) ? " wide" : ""}" href="${SHOP_PATH}/change?kind=stock_in&amp;sku=${encodeURIComponent(s.sku)}"><b>+ ${isByLength(s.size) ? "metres" : esc(s.size)}</b></a>`).join("")}</div></details>
+          <a class="colours" href="${SHOP_PATH}/colours/${encodeURIComponent(code)}">Colours of this design</a>
         </div>
       </section>`).join("") || "<p>There are no products yet.</p>"}
     ${canAdd ? `<h2 class="top">Add a product</h2>
@@ -275,6 +301,31 @@ function changePage(size: Size, kind: Kind, asked: number): string {
       <button class="yes">Yes, ${count(pieces)} ${sale ? "sold" : "arrived"}</button>
     </form>
     <a class="no" href="${SHOP_PATH}">No, go back</a>`);
+}
+
+async function coloursPage(pool: pg.Pool, code: string, canAdd: boolean, saved: boolean): Promise<string | undefined> {
+  const colours = await coloursOf(pool, code);
+  if (!colours.length) return undefined;
+  const { rows: others } = await pool.query<{ code: string; name: string }>(
+    "SELECT code, name FROM products WHERE code <> ALL($1) ORDER BY id DESC", [colours.map((c) => c.code)]);
+  const at = `${SHOP_PATH}/colours/${encodeURIComponent(code)}`;
+  const several = colours.length > 1;
+  return page(`
+    <h1>Colours of this design</h1>
+    ${saved ? '<p class="done" role="status"><b>Saved.</b> The website changes in about a minute.</p>' : ""}
+    <p>${several ? "Customers see these together and can tap from one colour to another." : "This design has one colour now."}</p>
+    ${canAdd ? `<a class="yes" href="${SHOP_PATH}/new?same_as=${encodeURIComponent(code)}">+ Add another colour</a>` : ""}
+    <form method="post" action="${at}">
+      ${colours.map((c) => `<section><img src="${SHOP_PATH}/photo/${esc(c.code)}" alt="" width="96" height="128" loading="lazy">
+        <div><h2>${esc(c.name)}</h2><p class="code">${esc(c.code)}</p>
+        <label>Colour name<input name="colour ${esc(c.code)}" value="${esc(c.colour)}" maxlength="100"></label></div></section>`).join("")}
+      ${others.length ? `<label>Did you already add another colour?<span class="hint"><br>Choose it here to show it together with this one.</span>
+        <select name="join"><option value="">No</option>${others.map((o) => `<option value="${esc(o.code)}">${esc(o.code)}: ${esc(o.name)}</option>`).join("")}</select></label>` : ""}
+      <button class="no" style="margin-top:16px">Save</button>
+    </form>
+    ${several ? `<details><summary>Show one of these separately</summary>${colours.map((c) =>
+      `<form method="post" action="${at}"><input type="hidden" name="leave" value="${esc(c.code)}"><button class="plain">Take out ${esc(c.colour || c.name)} (${esc(c.code)})</button></form>`).join("")}</details>` : ""}
+    <a class="no" style="margin-top:12px" href="${SHOP_PATH}">Go back</a>`);
 }
 
 /** Asks for a length. The next page asks for the Yes. `typed` is an answer that could not be used. */

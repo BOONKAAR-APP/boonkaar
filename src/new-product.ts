@@ -3,6 +3,7 @@ import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import sharp from "sharp";
+import { coloursOf, joinColours } from "./colours.js";
 import { inTransaction } from "./db.js";
 import { isByLength, metres, readLength, TEN_CM } from "./length.js";
 import { FREE_SIZE, type Listing, type ListingEntry, syncListing } from "./listings.js";
@@ -57,12 +58,28 @@ interface NewProduct {
   metre_grams: number | null;
   sizes: { size: string; pieces: number }[];
   code: string | null;
+  /** The product this one is another colour of. */
+  same_as: string | null;
   show: boolean;
 }
 
 export interface NewProductOptions {
   /** Starts adding approved products. */
   wake: () => void;
+}
+
+/** What a new colour starts with: everything typed for the first one except its colour, length and photos. */
+async function anotherColour(pool: pg.Pool, code: string): Promise<Prefill | undefined> {
+  const { rows } = await pool.query<Prefill>(
+    `SELECT p.code AS same_as, p.name AS title, p.colour AS first_colour, coalesce(n.category, 'kurti') AS category,
+       n.included, coalesce(n.fabric, '') AS fabric, coalesce(n.details, '') AS details, n.price, n.metre_grams
+     FROM products p LEFT JOIN new_products n ON n.code = p.code WHERE p.code = $1`, [code]);
+  return rows[0];
+}
+interface Prefill extends Pick<NewProduct, "category" | "title" | "fabric" | "details" | "price" | "metre_grams"> {
+  same_as: string;
+  first_colour: string;
+  included: string | null;
 }
 
 export async function mainPhoto(pool: pg.Pool, code: string): Promise<Buffer | undefined> {
@@ -95,7 +112,9 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
   scope.get(`${NEW_PATH}/photos.js`, async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(SMALLER_PHOTOS));
 
   scope.get(NEW_PATH, async (request, reply) => {
-    const { category = "" } = request.query as { category?: string };
+    const { category = "", same_as } = request.query as { category?: string; same_as?: string };
+    const first = same_as ? await anotherColour(pool, same_as) : undefined;
+    if (first) return html(reply, formPage(first.category, randomUUID(), undefined, first));
     if (Object.hasOwn(KINDS, category)) return html(reply, formPage(category, randomUUID()));
     return html(reply, page(`
       <h1>What are you adding?</h1>
@@ -112,7 +131,7 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
   scope.get(`${NEW_PATH}/:id/edit`, async (request, reply) => {
     const product = await find(pool, idOf(request));
     if (product?.state !== "draft") return reply.redirect(`${NEW_PATH}/${idOf(request)}`, 303);
-    return html(reply, formPage(product.category, product.id, product));
+    return html(reply, formPage(product.category, product.id, product, product.same_as ? await anotherColour(pool, product.same_as) : undefined));
   });
 
   scope.get(`${NEW_PATH}/:id/photo/:position`, async (request, reply) => {
@@ -154,17 +173,22 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
       const pieces = isByLength(size) ? readLength(fields.metres, "down") : whole(fields[`pieces ${size}`], 999);
       return pieces ? [{ size, pieces }] : [];
     });
+    const sameAs = fields.same_as && (await anotherColour(pool, fields.same_as))?.same_as;
     await inTransaction(pool, async (client) => {
       const saved = await client.query(
-        `INSERT INTO new_products (id, category, title, included, fabric, colour, details, price, sizes, metre_grams)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO new_products (id, category, title, included, fabric, colour, details, price, sizes, metre_grams, same_as)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (id) DO UPDATE SET version = new_products.version + 1, category = $2, title = $3, included = $4,
-           fabric = $5, colour = $6, details = $7, price = $8, sizes = $9, metre_grams = $10
+           fabric = $5, colour = $6, details = $7, price = $8, sizes = $9, metre_grams = $10, same_as = $11
          WHERE new_products.state = 'draft'`,
         [id, category, text("title", 120).replace(/\s+/g, " "), text("included", 200), text("fabric", 100), text("colour", 100),
           text("details", 2_000), whole(fields.price, 500_000) ?? null, JSON.stringify(sizes),
-          category === "fabric" ? whole(fields.grams, 5_000) ?? null : null]);
+          category === "fabric" ? whole(fields.grams, 5_000) ?? null : null, sameAs || null]);
       if (!saved.rowCount) return;
+      // The first product may have been added before colours were asked for.
+      if (sameAs && fields.first_colour) {
+        await client.query("UPDATE products SET colour = $2 WHERE code = $1 AND colour = ''", [sameAs, text("first_colour", 100)]);
+      }
       // A new main photo replaces the first one, and new other photos replace all the others.
       if (main.length) await client.query("DELETE FROM new_product_photos WHERE product_id = $1 AND position = 1", [id]);
       if (more.length) await client.query("DELETE FROM new_product_photos WHERE product_id = $1 AND position > 1", [id]);
@@ -226,8 +250,9 @@ function missing(product: NewProduct & { photos: number[] }): string[] {
     !product.title && "the name",
     !product.price && (fabric ? "the price of 10 cm in whole rupees" : "the price in whole rupees"),
     !product.sizes.length && (fabric ? "the length you have, from 0.1 to 99.9 metres" : "the number of pieces"),
+    product.same_as && !product.colour && "the colour",
     !product.photos.includes(1) && "the main photo",
-  ].filter((m) => m !== false);
+  ].filter((m): m is string => Boolean(m));
 }
 
 /** The approved product in the form the rest of the app adds to Shopify. */
@@ -268,6 +293,8 @@ export function startAdding(
   log: { error: (error: unknown, message: string) => void },
   states: Map<string, string>,
   waitForPhotos?: () => Promise<unknown>,
+  /** Called after each product, so its colours reach the website at once. */
+  onAdded: () => void = () => {},
 ): { wake: () => void; idle: () => Promise<void> } {
   let running: Promise<void> = Promise.resolve();
   const addAll = async () => {
@@ -296,6 +323,15 @@ export function startAdding(
         const result = await syncListing(pool, shopify, entry, true, waitForPhotos);
         if (result.problems.length) log.error({ code: product.code, problems: result.problems }, "The new product in Shopify is not right");
         else state = result.state === "on_website" ? "on_website" : "hidden";
+        if (state !== "failed") {
+          await pool.query("UPDATE products SET colour = $2 WHERE code = $1 AND colour = ''", [product.code, product.colour]);
+          if (product.same_as) {
+            await joinColours(pool, product.code, product.same_as);
+            // Joined once only, so taking it out of the group later is final.
+            await pool.query("UPDATE new_products SET same_as = NULL WHERE id = $1", [id]);
+          }
+          onAdded();
+        }
       } catch (error) {
         log.error(error, `New product ${product.code} could not be added`);
       }
@@ -312,7 +348,9 @@ export function startAdding(
   return { wake, idle: () => running };
 }
 
-function formPage(category: string, id: string, saved?: NewProduct & { photos: number[] }): string {
+/** `first` is the product this one is another colour of. */
+function formPage(category: string, id: string, saved?: NewProduct & { photos: number[] }, first?: Prefill): string {
+  const start = saved ?? first;
   const kind = KINDS[category]!;
   const field = (name: string, label: string, value: string, hint = "", extra = "") =>
     `<label>${label}${hint ? `<span class="hint"><br>${hint}</span>` : ""}<input name="${name}" value="${esc(value)}" ${extra}></label>`;
@@ -326,27 +364,30 @@ function formPage(category: string, id: string, saved?: NewProduct & { photos: n
   const letters = kind.sizes.filter((s) => LETTERS.includes(s));
   const hasPhotos = Boolean(saved?.photos.includes(1));
   return page(`
-    <h1>${saved ? "Change this product" : "Add a product"}</h1>
-    <p>${kind.label}. Nothing goes on your website until you see it and say yes.</p>
+    <h1>${first ? "Add another colour" : saved ? "Change this product" : "Add a product"}</h1>
+    <p>${first ? `The same design as ${esc(first.title)}. I filled in what is the same. Please check it and change what is different.` : `${kind.label}.`} Nothing goes on your website until you see it and say yes.</p>
     <form method="post" action="${NEW_PATH}/${id}" enctype="multipart/form-data" data-photos>
       <input type="hidden" name="category" value="${category}">
+      ${first ? `<input type="hidden" name="same_as" value="${esc(first.same_as)}">
+      ${field("colour", "Colour of this one", saved?.colour ?? "", "Customers tap this name. For example: Blue", 'required maxlength="100"')}
+      ${first.first_colour ? "" : field("first_colour", `Colour of the first one, ${esc(first.title)}`, "", "For example: Red", 'maxlength="100"')}` : ""}
       <label>Main photo<span class="hint"><br>${hasPhotos ? "Leave empty to keep the photo you have." : "The first photo customers see. Show the full piece."}</span>
         <input type="file" name="main" accept="image/jpeg,image/png,image/webp"${hasPhotos ? "" : " required"}></label>
       <label>More photos<span class="hint"><br>${saved && saved.photos.length > 1 ? "Leave empty to keep these photos. New ones replace them all." : `Up to ${MAX_PHOTOS - 1}. You can leave this empty.`}</span>
         <input type="file" name="more" accept="image/jpeg,image/png,image/webp" multiple></label>
-      ${field("title", "Name", saved?.title ?? "", `For example: ${kind.example}`, 'required maxlength="120"')}
-      ${field("price", fabric ? "Price of 10 cm, in rupees" : "Price in rupees", saved?.price ? String(saved.price) : "", fabric ? "For example, 25 for 10 cm means ₹250 a metre." : "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
+      ${field("title", "Name", start?.title ?? "", first ? "Change the colour in the name, if it has one." : `For example: ${kind.example}`, 'required maxlength="120"')}
+      ${field("price", fabric ? "Price of 10 cm, in rupees" : "Price in rupees", start?.price ? String(start.price) : "", fabric ? "For example, 25 for 10 cm means ₹250 a metre." : "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
       ${numbers.length ? `<h2 class="top">Pieces in each size</h2><p class="hint">Leave a size empty if you don’t have it. Count only the pieces kept for online sale.</p>
         <div class="pieces">${numbers.map(pieces).join("")}</div>
         <details${saved?.sizes.some((s) => LETTERS.includes(s.size)) ? " open" : ""}><summary>Sizes S, M, L, XL, XXL</summary><div class="pieces">${letters.map(pieces).join("")}</div></details>`
         : fabric
           ? field("metres", "How many metres do you have?", length ? String(length / 10) : "", "Measure the real length of this roll, for example 12.5. Add each roll as its own product, so every customer gets one uncut piece.", 'required inputmode="decimal" maxlength="10"')
-            + field("grams", "Weight of 1 metre, in grams", saved?.metre_grams ? String(saved.metre_grams) : "", "The courier needs this. You can weigh the whole roll and divide by its metres.", 'type="number" inputmode="numeric" min="1" max="5000" step="1"')
+            + field("grams", "Weight of 1 metre, in grams", start?.metre_grams ? String(start.metre_grams) : "", "The courier needs this. You can weigh the whole roll and divide by its metres.", 'type="number" inputmode="numeric" min="1" max="5000" step="1"')
           : pieces(FREE_SIZE)}
-      ${field("included", "What does the customer get?", saved?.included ?? kind.included, "", 'maxlength="200"')}
-      ${field("fabric", "Fabric", saved?.fabric ?? "", fabric ? "For example: Cotton, 44 inches wide" : "For example: Cotton", 'maxlength="100"')}
-      ${field("colour", "Colour", saved?.colour ?? "", "For example: Red and black", 'maxlength="100"')}
-      <label>Anything else to tell customers?<span class="hint"><br>You can leave this empty.</span><textarea name="details" maxlength="2000">${esc(saved?.details ?? "")}</textarea></label>
+      ${field("included", "What does the customer get?", start?.included ?? kind.included, "", 'maxlength="200"')}
+      ${field("fabric", "Fabric", start?.fabric ?? "", fabric ? "For example: Cotton, 44 inches wide" : "For example: Cotton", 'maxlength="100"')}
+      ${first ? "" : field("colour", "Colour", saved?.colour ?? "", "For example: Red and black", 'maxlength="100"')}
+      <label>Anything else to tell customers?<span class="hint"><br>You can leave this empty.</span><textarea name="details" maxlength="2000">${esc(start?.details ?? "")}</textarea></label>
       <button class="yes">Show me the preview</button>
     </form>
     <a class="no" href="${saved ? `${NEW_PATH}/${id}` : SHOP_PATH}">Go back</a>
@@ -360,6 +401,7 @@ async function previewPage(pool: pg.Pool, product: NewProduct & { photos: number
   const main = product.photos.includes(1)
     ? await sharp((await pool.query<{ photo: Buffer }>("SELECT photo FROM new_product_photos WHERE product_id = $1 AND position = 1", [product.id])).rows[0]!.photo).metadata()
     : undefined;
+  const together = product.same_as ? await coloursOf(pool, product.same_as) : [];
   const small = main && Math.max(main.width, main.height) < BLURRY_BELOW;
   const handmade = /hand\s*-?\s*(loom|wo?ve|weav|made)/i.test([product.title, product.fabric, product.included, product.details].join(" "));
   const approve = (show: string, label: string, look: string) => `<form method="post" action="${at}/approve">
@@ -373,6 +415,7 @@ async function previewPage(pool: pg.Pool, product: NewProduct & { photos: number
     <h2 class="top">${esc(product.title)}</h2>
     <p class="big">${product.price ? `₹${product.price.toLocaleString("en-IN")}${fabric ? ` for 10 cm, which is ₹${(product.price * 10).toLocaleString("en-IN")} a metre` : ""}` : ""}</p>
     <div class="words">${descriptionOf(product)}</div>
+    ${together.length ? `<p class="done">Shown together with: ${together.map((c) => esc(c.colour || c.name)).join(", ")}</p>` : ""}
     <dl><dt>Category</dt><dd>${KINDS[product.category]!.label}</dd>
       <dt>${fabric ? "Length" : "Pieces"} for online sale</dt><dd>${product.sizes.map((s) => (fabric ? metres(s.pieces) : `${esc(s.size)}: ${s.pieces}`)).join("<br>")}</dd>
       ${fabric ? `<dt>Weight of 1 metre</dt><dd>${product.metre_grams ? `${product.metre_grams} grams` : "Not written yet. The courier needs it."}</dd>` : ""}</dl>
@@ -386,6 +429,7 @@ function progressPage(product: NewProduct): string {
   const again = (show: string, label: string) => `<form method="post" action="${at}/approve"><input type="hidden" name="show" value="${show}"><button class="yes">${label}</button></form>`;
   const name = `<p class="big">${esc(product.title)} <span class="code">${esc(product.code ?? "")}</span></p>`;
   const home = `<a class="no" href="${SHOP_PATH}">Go to the shop page</a>`;
+  const colour = `<a class="no" style="margin-bottom:12px" href="${NEW_PATH}?same_as=${esc(product.code ?? "")}">Add another colour of this design</a>`;
   if (product.state === "adding") {
     return page(`<h1>Adding it now</h1>${name}<p>This can take a minute. This page checks by itself.</p>${home}`, 4);
   }
@@ -393,10 +437,10 @@ function progressPage(product: NewProduct): string {
     return page(`<h1>It isn’t finished</h1>${name}<p class="alert" role="alert">Something went wrong while adding it to Shopify. Your photos and details are safe, and it won’t be added twice.</p>${again("no", "Try again")}${home}`);
   }
   if (product.state === "hidden") {
-    return page(`<h1>Added, and hidden</h1>${name}<p>It is in Shopify, but customers can’t see it.</p>${again("yes", "Put it on my website")}${home}`);
+    return page(`<h1>Added, and hidden</h1>${name}<p>It is in Shopify, but customers can’t see it.</p>${again("yes", "Put it on my website")}${colour}${home}`);
   }
   return page(`<h1>It’s on your website</h1>${name}<p class="done" role="status">You can now record its shop sales on the shop page too.</p>
-    <a class="yes" href="${NEW_PATH}">Add another product</a>${home}`);
+    ${colour}<a class="yes" href="${NEW_PATH}">Add another product</a>${home}`);
 }
 
 /** Makes photos smaller on the phone before sending, so it works on a slow connection. The server also accepts them as they are. */

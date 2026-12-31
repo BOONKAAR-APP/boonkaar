@@ -18,6 +18,7 @@ The private app that connects WhatsApp, Shopify, Delhivery and social media for 
 | `src/assistant.ts` | Answers the owner and asks for a Yes before changing stock |
 | `src/listings.ts` | Adds approved products to Shopify as hidden drafts, and shows them once `showOnWebsite` is set |
 | `listings/` | One folder for each product the owner has approved |
+| `src/colours.ts` | Shows the same design in other colours together. Every colour is its own product |
 | `src/length.ts` | Fabric sold by length. One piece of stock is 10 cm |
 | `src/categories.ts` | The website categories and which product tags fill them |
 | `theme/` | The design of the website, uploaded to Shopify as a ZIP file |

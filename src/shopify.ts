@@ -421,6 +421,34 @@ export class Shopify {
     }
   }
 
+  /**
+   * Tells the website that these products are one design in different colours, in this order.
+   * The theme reads it, and leaves out any product customers cannot see.
+   */
+  async saveColours(colours: { item: string; colour: string }[]): Promise<void> {
+    const { nodes } = await this.query<{ nodes: ({ variant: { product: { id: string } } | null } | null)[] }>(
+      "query Owners($ids: [ID!]!) { nodes(ids: $ids) { ... on InventoryItem { variant { product { id } } } } }",
+      { ids: colours.map((c) => c.item) },
+    );
+    const ids = nodes.map((n) => n?.variant?.product.id);
+    // A product deleted in Shopify is left out, so it cannot hold up the others.
+    const found = ids.filter((id) => id !== undefined);
+    const metafields = ids.flatMap((ownerId, i) => ownerId ? [
+      { ownerId, namespace: "boonkaar", key: "colour", type: "single_line_text_field", value: colours[i]!.colour },
+      { ownerId, namespace: "boonkaar", key: "colours", type: "list.product_reference", value: JSON.stringify(found) },
+    ] : []);
+    // Shopify takes at most 25 at a time.
+    for (let at = 0; at < metafields.length; at += 24) {
+      const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
+        `mutation SaveColours($metafields: [MetafieldsSetInput!]!) {
+           result: metafieldsSet(metafields: $metafields) { userErrors { field message } }
+         }`,
+        { metafields: metafields.slice(at, at + 24) },
+      );
+      throwUserErrors(result.userErrors);
+    }
+  }
+
   /** Takes a product out of draft. It appears wherever it has been put, such as the website. */
   async activate(id: string): Promise<void> {
     const { result } = await this.query<{ result: { userErrors: { message: string }[] } }>(
