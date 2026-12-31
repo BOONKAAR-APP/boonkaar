@@ -2,7 +2,7 @@
   {
     "name": "theme_info",
     "theme_name": "Boonkaar",
-    "theme_version": "2.0.0",
+    "theme_version": "2.1.0",
     "theme_author": "Boonkaar",
     "theme_documentation_url": "https://github.com/BOONKAAR-APP/boonkaar",
     "theme_support_url": "https://github.com/BOONKAAR-APP/boonkaar"
@@ -38,6 +38,23 @@
         "id": "whatsapp",
         "label": "WhatsApp number for customers",
         "info": "With country code, such as 91 and then the number. The button stays hidden while this is empty."
+      }
+    ]
+  },
+  {
+    "name": "Follow us",
+    "settings": [
+      {
+        "type": "text",
+        "id": "instagram",
+        "label": "Instagram page link",
+        "info": "The full address, such as https://www.instagram.com/yourpage. The Instagram picture at the bottom of the website stays hidden while this is empty."
+      },
+      {
+        "type": "text",
+        "id": "facebook",
+        "label": "Facebook page link",
+        "info": "The full address, such as https://www.facebook.com/yourpage. The Facebook picture at the bottom of the website stays hidden while this is empty."
       }
     ]
   }

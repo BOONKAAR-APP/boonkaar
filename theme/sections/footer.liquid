@@ -4,6 +4,7 @@
       <a class="brand" href="{{ routes.root_url }}">{% render 'logo', on_dark: true %}</a>
       <p>{{ section.settings.address | escape | newline_to_br }}</p>
       <p>{% render 'whatsapp-link' %}</p>
+      {% render 'follow-us' %}
     </div>
     <div>
       <h2>{{ 'general.shop' | t }}</h2>
@@ -21,14 +22,21 @@
       {%- for handle in handles -%}
         {%- if pages[handle].id -%}<li><a href="{{ pages[handle].url }}">{{ pages[handle].title | escape }}</a></li>{%- endif -%}
       {%- endfor -%}
-      {%- for policy in shop.policies -%}
-        <li><a href="{{ policy.url }}">{{ policy.title | escape }}</a></li>
-      {%- endfor -%}
     {%- endcapture -%}
     {%- if help != blank -%}
       <div>
         <h2>{{ 'general.help' | t }}</h2>
         <ul>{{ help }}</ul>
+      </div>
+    {%- endif -%}
+    {%- if shop.policies.size > 0 -%}
+      <div>
+        <h2>{{ 'general.policies' | t }}</h2>
+        <ul>
+          {%- for policy in shop.policies -%}
+            <li><a href="{{ policy.url }}">{{ policy.title | escape }}</a></li>
+          {%- endfor -%}
+        </ul>
       </div>
     {%- endif -%}
   </div>

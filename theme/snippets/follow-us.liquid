@@ -1,0 +1,14 @@
+{%- doc -%}
+  Links to the shop's own pages. Each one stays hidden until its address is filled in under Theme settings.
+{%- enddoc -%}
+{%- if settings.instagram != blank or settings.facebook != blank -%}
+  <div class="follow">
+    <span>{{ 'general.follow' | t }}</span>
+    {%- if settings.instagram != blank -%}
+      <a href="{{ settings.instagram | escape }}" target="_blank" rel="noopener" aria-label="Instagram">{% render 'icon', name: 'instagram' %}</a>
+    {%- endif -%}
+    {%- if settings.facebook != blank -%}
+      <a href="{{ settings.facebook | escape }}" target="_blank" rel="noopener" aria-label="Facebook">{% render 'icon', name: 'facebook' %}</a>
+    {%- endif -%}
+  </div>
+{%- endif -%}

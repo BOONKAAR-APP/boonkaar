@@ -7,7 +7,20 @@
           {%- if category.image -%}
             {{ category.image | image_url: width: 900 | image_tag: loading: 'lazy', alt: '', widths: '250, 400, 600, 900', sizes: '(max-width: 600px) 50vw, 300px' }}
           {%- else -%}
-            <img src="{{ 'saree.svg' | asset_url }}" alt="" width="400" height="500" loading="lazy">
+            {%- liquid
+              assign pattern = 'saree'
+              if category.handle contains 'kurti'
+                assign pattern = 'kurti'
+              elsif category.handle contains 'dupatta'
+                assign pattern = 'dupatta'
+              elsif category.handle contains 'jacket'
+                assign pattern = 'jacket'
+              elsif category.handle contains 'fabric'
+                assign pattern = 'fabric'
+              endif
+              assign pattern = pattern | append: '.svg'
+            -%}
+            <img src="{{ pattern | asset_url }}" alt="" width="400" height="500" loading="lazy">
           {%- endif -%}
           {{ category.title | escape }}
         </a>

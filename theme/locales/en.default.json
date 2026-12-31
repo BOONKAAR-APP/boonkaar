@@ -5,6 +5,8 @@
     "skip": "Skip to content",
     "shop": "Shop",
     "help": "Help",
+    "policies": "Policies",
+    "follow": "Follow us",
     "all_products": "All products",
     "categories": "Categories",
     "search": "Search",
@@ -47,7 +49,7 @@
   "filters": {
     "title": "Filter",
     "sort": "Sort by",
-    "apply": "Show",
+    "apply": "Show results",
     "lowest": "Lowest price",
     "highest": "Highest price",
     "none": "Nothing matches these filters.",
@@ -64,9 +66,9 @@
     "pieces": "Pieces",
     "remove": "Remove",
     "total": "Total",
-    "delivery": "Any delivery charge is shown at checkout.",
+    "delivery": "Delivery is ₹75, or free from ₹2,499. It is added at checkout.",
     "update": "Update bag",
-    "checkout": "Check out"
+    "checkout": "Checkout"
   },
   "contact": {
     "title": "Send us a message",

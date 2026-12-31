@@ -1,5 +1,5 @@
 {%- doc -%}
-  Filters and sorting for a category or search results.
+  Filters and sorting for a category or search results. Sorting happens as soon as a choice is made.
   @param {object} results - A collection or search object
   @param {string} action - Address the form is sent to
 {%- enddoc -%}
@@ -28,17 +28,18 @@
             {%- endif -%}
           </fieldset>
         {%- endfor -%}
+        <button class="button" type="submit">{{ 'filters.apply' | t }}</button>
       </div>
     </details>
   {%- endif -%}
   <label class="sort">
     {{ 'filters.sort' | t }}
-    <select name="sort_by">
+    <select name="sort_by" onchange="this.form.requestSubmit()">
       {%- assign chosen = results.sort_by | default: results.default_sort_by -%}
       {%- for option in results.sort_options -%}
         <option value="{{ option.value }}"{% if option.value == chosen %} selected{% endif %}>{{ option.name | escape }}</option>
       {%- endfor -%}
     </select>
   </label>
-  <button class="button line" type="submit">{{ 'filters.apply' | t }}</button>
+  <noscript><button class="button line" type="submit">{{ 'filters.apply' | t }}</button></noscript>
 </form>
