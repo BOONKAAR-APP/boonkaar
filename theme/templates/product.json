@@ -15,7 +15,8 @@
           "type": "fact",
           "settings": {
             "name": "Wrong size?",
-            "text": "Change it within 7 days of delivery."
+            "text": "Change it within 7 days of delivery.",
+            "show": "other"
           }
         },
         "faulty": {
@@ -24,11 +25,20 @@
             "name": "Damaged or not as shown?",
             "text": "A new piece or your money back, and we pay the courier."
           }
+        },
+        "cut": {
+          "type": "fact",
+          "settings": {
+            "name": "Cut to your length",
+            "text": "Please check the length before you order. We take cut fabric back only if it is damaged, wrong or not as shown.",
+            "show": "fabric"
+          }
         }
       },
       "block_order": [
         "delivery",
         "size",
+        "cut",
         "faulty"
       ]
     },

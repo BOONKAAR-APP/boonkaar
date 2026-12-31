@@ -19,8 +19,13 @@
       {% render 'whatsapp-link', about: question %}
       <div class="rte">{{ product.description }}</div>
       {%- if section.blocks.size > 0 -%}
+        {%- assign is_fabric = false -%}
+        {%- if product.variants.first.title == '10 cm' -%}{%- assign is_fabric = true -%}{%- endif -%}
         <dl class="facts">
           {%- for block in section.blocks -%}
+            {%- comment -%} Fabric is cut to order, so it has its own return rule. {%- endcomment -%}
+            {%- if block.settings.show == 'fabric' and is_fabric == false -%}{%- continue -%}{%- endif -%}
+            {%- if block.settings.show == 'other' and is_fabric -%}{%- continue -%}{%- endif -%}
             <div {{ block.shopify_attributes }}><dt>{{ block.settings.name | escape }}</dt><dd>{{ block.settings.text | escape }}</dd></div>
           {%- endfor -%}
         </dl>
@@ -31,5 +36,5 @@
 <script type="application/ld+json">{{ product | structured_data }}</script>
 
 {% schema %}
-{ "name": "Product", "settings": [], "blocks": [{ "type": "fact", "name": "Fact", "settings": [{ "type": "text", "id": "name", "label": "Name" }, { "type": "textarea", "id": "text", "label": "Text" }] }] }
+{ "name": "Product", "settings": [], "blocks": [{ "type": "fact", "name": "Fact", "settings": [{ "type": "text", "id": "name", "label": "Name" }, { "type": "textarea", "id": "text", "label": "Text" }, { "type": "select", "id": "show", "label": "Show on", "default": "all", "options": [{ "value": "all", "label": "Every product" }, { "value": "other", "label": "Everything except fabric" }, { "value": "fabric", "label": "Fabric only" }] }] }] }
 {% endschema %}
