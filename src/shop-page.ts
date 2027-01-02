@@ -6,7 +6,7 @@ import type pg from "pg";
 import { coloursOf, joinColours, leaveColours } from "./colours.js";
 import { checkProducts, type ProductCheck, warningText } from "./check-products.js";
 import { EDIT_PATH, registerEditPages } from "./edit-product.js";
-import { amount, isByLength, metres, nameWithSize, readLength } from "./length.js";
+import { amount, isByLength, metres, nameWithSize, readLength, rupees } from "./length.js";
 import { mainPhoto, type NewProductOptions, registerNewProductPages, unfinishedProducts } from "./new-product.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import type { Shopify } from "./shopify.js";
@@ -260,9 +260,8 @@ async function pricesFor(pool: pg.Pool, shopify?: Shopify): Promise<Map<string, 
 
 function priceLine(check?: ProductCheck): string {
   if (!check) return "";
-  const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
   const { price, fabric, warnings } = check;
-  return (price === undefined ? "" : `<p>${rupees(price)}${fabric ? ` for 10 cm (${rupees(price * 10)} a metre)` : ""}</p>`)
+  return (price === undefined ? "" : `<p>${rupees(price)}${fabric ? " a metre" : ""}</p>`)
     + warnings.map((w) => `<p class="alert">${warningText(w)}</p>`).join("");
 }
 

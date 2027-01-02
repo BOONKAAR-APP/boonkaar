@@ -7,6 +7,19 @@ export const isByLength = (size: string | null | undefined): boolean => size ===
 
 export const metres = (pieces: number) => `${pieces / 10} m`;
 
+/**
+ * The owner and the customers see the price of 1 metre. Shopify keeps the price of one piece, which is 10 cm.
+ * Any metre price in whole rupees is exact there, because Shopify keeps two decimals.
+ */
+export const pieceFromMetre = (price: number) => price / 10;
+export const metreFromPiece = (price: number) => Math.round(price * 1_000) / 100;
+
+export const rupees = (price: number) =>
+  `₹${price.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(price) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/** Lets the owner see what the website will work out. `price` is for 1 metre. */
+export const lengthExample = (price: number) => `1.6 m will cost ${rupees(Math.round(price * 160) / 100)}`;
+
 /** A quantity in the owner's words: metres for fabric, pieces for everything else. */
 export const amount = (pieces: number, size: string | null | undefined) =>
   isByLength(size) ? metres(pieces) : pieces === 1 ? "1 piece" : `${pieces} pieces`;

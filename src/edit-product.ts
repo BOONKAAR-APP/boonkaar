@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { amount, isByLength, metres, readLength } from "./length.js";
+import { amount, isByLength, lengthExample, metreFromPiece, metres, pieceFromMetre, readLength, rupees } from "./length.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import type { Shopify } from "./shopify.js";
 import { recordStock } from "./stock.js";
@@ -28,12 +28,15 @@ type Fields = Record<string, string | undefined>;
 
 /** Lets the owner change the price and the stock of any product. Nothing is saved until the owner taps Yes. */
 export function registerEditPages(scope: FastifyInstance, pool: pg.Pool, { shopify, onChanged }: Options): void {
-  /** Shopify's own price, because the owner may have changed it there. Empty when the sizes cost different amounts. */
+  /**
+   * Shopify's own price, because the owner may have changed it there. For fabric it is turned into the
+   * price of 1 metre. Empty when the sizes cost different amounts.
+   */
   const priceOf = async (product: Product): Promise<string | undefined> => {
     if (!shopify) return undefined;
     try {
       const prices = await shopify.readPrices(product.sizes.map((s) => s.item));
-      const different = new Set([...prices.values()].map((p) => Number(p.price)));
+      const different = new Set([...prices.values()].map((p) => (product.fabric ? metreFromPiece(Number(p.price)) : Number(p.price))));
       return different.size === 1 ? String([...different][0]) : "";
     } catch (error) {
       scope.log.error(error, `The price of ${product.code} could not be read`);
@@ -58,11 +61,12 @@ export function registerEditPages(scope: FastifyInstance, pool: pg.Pool, { shopi
     if (!product || !/^[0-9a-f-]{36}$/.test(once)) return reply.redirect(SHOP_PATH, 303);
     const at = `${EDIT_PATH}/${encodeURIComponent(product.code)}`;
 
-    if (fields.price !== undefined && shopify) {
-      const price = Number(fields.price);
+    const typed = fields[priceField(product)];
+    if (typed !== undefined && shopify) {
+      const price = Number(typed);
       if (!isPrice(price)) return reply.redirect(at, 303);
       try {
-        await shopify.changePrice(product.sizes.map((s) => s.item), price);
+        await shopify.changePrice(product.sizes.map((s) => s.item), product.fabric ? pieceFromMetre(price) : price);
       } catch (error) {
         request.log.error(error, `The price of ${product.code} could not be changed`);
         return html(reply.code(502), messagePage("Shopify did not confirm the new price. I did not change the stock. Please go back and look at the price again.", at));
@@ -93,7 +97,8 @@ export function registerEditPages(scope: FastifyInstance, pool: pg.Pool, { shopi
 
 const isCount = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST_PIECES;
 const isPrice = (n: number) => Number.isInteger(n) && n >= 1 && n <= MOST_RUPEES;
-const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+/** The unit is in the name, so a page opened before prices were for 1 metre cannot save a wrong one. */
+const priceField = (product: Product) => (product.fabric ? "metre_price" : "price");
 
 /** Only sizes that Shopify has too, so the register and the website stay the same. */
 async function findProduct(pool: pg.Pool, code: string): Promise<Product | undefined> {
@@ -105,7 +110,7 @@ async function findProduct(pool: pg.Pool, code: string): Promise<Product | undef
 }
 
 interface Answers {
-  /** Left out when it stays the same. */
+  /** For 1 metre of fabric or for one piece. Left out when it stays the same. */
   price?: number;
   stock: { sku: string; size: string; was: number; now: number }[];
 }
@@ -113,9 +118,9 @@ interface Answers {
 /** Returns what would change, or what is wrong with the answers in the owner's words. */
 function readAnswers(product: Product, current: string | undefined, fields: Fields): Answers | string {
   const answers: Answers = { stock: [] };
-  const typed = fields.price?.trim() ?? "";
+  const typed = fields[priceField(product)]?.trim() ?? "";
   if (current !== undefined && typed !== current) {
-    if (!isPrice(Number(typed))) return "Please write the price in whole rupees, for example 1499.";
+    if (!isPrice(Number(typed))) return `Please write the price in whole rupees, for example ${product.fabric ? 250 : 1499}.`;
     answers.price = Number(typed);
   }
   for (const { sku, size, available } of product.sizes) {
@@ -153,7 +158,7 @@ function formPage(product: Product, price: string | undefined, typed: Fields, pr
       <input type="hidden" name="check" value="1">
       ${price === undefined
         ? '<p class="alert">I can’t read the price from Shopify just now, so you can change only the stock.</p>'
-        : `<label>${fabric ? "Price of 10 cm, in rupees" : "Price in rupees"}${price === "" ? '<span class="hint"><br>The sizes have different prices now. A price here is for all sizes.</span>' : fabric ? '<span class="hint"><br>For example, 25 for 10 cm means ₹250 a metre.</span>' : ""}<input name="price" value="${esc(typed.price ?? price)}" inputmode="numeric" maxlength="10"></label>`}
+        : `<label>${fabric ? "Price of 1 metre, in rupees" : "Price in rupees"}${price === "" ? '<span class="hint"><br>The sizes have different prices now. A price here is for all sizes.</span>' : fabric ? '<span class="hint"><br>The website works out the price of every length from this.</span>' : ""}<input name="${priceField(product)}" value="${esc(typed[priceField(product)] ?? price)}" inputmode="numeric" maxlength="10"></label>`}
       ${sizes.length > 1 ? `<h2 class="top">Pieces you have now</h2><p class="hint">Count only the pieces kept for online sale. Write 0 if none is left.</p><div class="pieces">${sizes.map(stock).join("")}</div>` : sizes.map(stock).join("")}
       <button class="yes">Next</button>
     </form>
@@ -163,20 +168,20 @@ function formPage(product: Product, price: string | undefined, typed: Fields, pr
 function questionPage(product: Product, current: string | undefined, { price, stock }: Answers): string {
   const at = `${EDIT_PATH}/${encodeURIComponent(product.code)}`;
   if (price === undefined && !stock.length) return messagePage("Nothing is different, so I changed nothing.", at);
-  const per = product.fabric ? " for 10 cm" : "";
+  const per = product.fabric ? " of 1 metre" : "";
   const old = Number(current);
   const big = price !== undefined && old > 0 && (price >= old * 2 || price <= old / 2);
   return page(`
     <h1>Is this right?</h1>
     ${heading(product)}
     <dl>
-      ${price === undefined ? "" : `<dt>Price${per}</dt><dd class="big">${old ? `${rupees(old)} → ` : ""}<b>${rupees(price)}</b>${product.fabric ? `<small>${rupees(price * 10)} a metre</small>` : ""}</dd>`}
+      ${price === undefined ? "" : `<dt>Price${per}</dt><dd class="big">${old ? `${rupees(old)} → ` : ""}<b>${rupees(price)}</b>${product.fabric ? `<small>${lengthExample(price)}</small>` : ""}</dd>`}
       ${stock.map((s) => `<dt>${product.fabric ? "Metres" : product.sizes.length === 1 ? "Pieces" : `Size ${esc(s.size)}`}</dt><dd class="big">${product.fabric ? metres(s.was) : s.was} → <b>${amount(s.now, s.size)}</b></dd>`).join("")}
     </dl>
     ${big ? '<p class="alert"><b>This is a big price change.</b> Please check that it is right.</p>' : ""}
     <form method="post" action="${at}">
       <input type="hidden" name="once" value="${randomUUID()}">
-      ${price === undefined ? "" : `<input type="hidden" name="price" value="${price}">`}
+      ${price === undefined ? "" : `<input type="hidden" name="${priceField(product)}" value="${price}">`}
       ${stock.map((s) => `<input type="hidden" name="was ${esc(s.sku)}" value="${s.was}"><input type="hidden" name="now ${esc(s.sku)}" value="${s.now}">`).join("")}
       <button class="yes">Yes, change it on my website</button>
     </form>
