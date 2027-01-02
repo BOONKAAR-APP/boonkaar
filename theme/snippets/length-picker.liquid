@@ -11,7 +11,7 @@
     assign chosen = variant.inventory_quantity | at_most: 10 | at_least: 1
   endif
   assign cost = variant.price | times: chosen
-  assign quick = '10,20,50,100' | split: ','
+  assign quick = '10,18,20,24' | split: ','
   assign left = variant.inventory_quantity | divided_by: 10.0 | append: '' | replace: '.0', ''
 -%}
 <input type="hidden" name="id" value="{{ variant.id }}">
@@ -26,7 +26,7 @@
     {%- for choice in quick -%}
       {%- assign pieces = choice | plus: 0 -%}
       {%- if limited == false or pieces <= variant.inventory_quantity -%}
-        <button type="button" data-to="{{ pieces }}">{{ pieces | divided_by: 10 }} m</button>
+        <button type="button" data-to="{{ pieces }}">{{ pieces | divided_by: 10.0 | append: '' | replace: '.0', '' }} m</button>
       {%- endif -%}
     {%- endfor -%}
   </div>
