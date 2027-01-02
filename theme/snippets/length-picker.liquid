@@ -1,5 +1,6 @@
 {%- doc -%}
   Lets a customer choose how much fabric to buy and shows the price of that length at once.
+  The length goes along as a note, because Shopify's own pages only know the number of 10 cm pieces.
   @param {variant} variant
 {%- enddoc -%}
 {%- liquid
@@ -60,6 +61,12 @@
       this.querySelector('.quick').hidden = quick.length === 0;
       this.querySelector('output').hidden = false;
       list.onchange = show;
+      // Written at the moment of sending, so the note always says what is really ordered.
+      // Every length is its own piece of cloth. The hidden mark keeps Shopify from adding two together under one note.
+      list.form.addEventListener('formdata', (event) => {
+        event.formData.set('properties[Length]', list.selectedOptions[0].dataset.length);
+        event.formData.set('properties[_piece]', Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      });
       show();
       // The browser may bring back an earlier choice after the back button.
       addEventListener('pageshow', show);

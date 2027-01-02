@@ -37,7 +37,7 @@
     "label": "Length",
     "option": "{{ metres }} m ({{ cm }} cm)",
     "quick": "Quick lengths",
-    "per": "for 10 cm",
+    "per": "a metre",
     "total": "Price for this length:",
     "left": "Up to {{ metres }} m, cut in one piece",
     "less": "10 cm less",

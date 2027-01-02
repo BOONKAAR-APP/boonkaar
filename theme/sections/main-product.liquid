@@ -33,7 +33,8 @@
     </div>
   </div>
 </section>
-<script type="application/ld+json">{{ product | structured_data }}</script>
+{%- comment -%} Search engines would read the price of 10 cm of fabric as its full price. {%- endcomment -%}
+{%- unless product.variants.first.title == '10 cm' -%}<script type="application/ld+json">{{ product | structured_data }}</script>{%- endunless -%}
 
 {% schema %}
 { "name": "Product", "settings": [], "blocks": [{ "type": "fact", "name": "Fact", "settings": [{ "type": "text", "id": "name", "label": "Name" }, { "type": "textarea", "id": "text", "label": "Text" }, { "type": "select", "id": "show", "label": "Show on", "default": "all", "options": [{ "value": "all", "label": "Every product" }, { "value": "other", "label": "Everything except fabric" }, { "value": "fabric", "label": "Fabric only" }] }] }] }

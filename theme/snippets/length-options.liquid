@@ -15,5 +15,5 @@
   {%- assign metres = pieces | divided_by: 10.0 | append: '' | replace: '.0', '' -%}
   {%- assign cm = pieces | times: 10 -%}
   {%- assign cost = pieces | times: variant.price -%}
-  <option value="{{ pieces }}" data-cost="{{ cost | money_without_trailing_zeros | strip_html | escape }}"{% if pieces == chosen %} selected{% endif %}>{{ 'length.option' | t: metres: metres, cm: cm }}</option>
+  <option value="{{ pieces }}" data-length="{{ metres }} m" data-cost="{{ cost | money_without_trailing_zeros | strip_html | escape }}"{% if pieces == chosen %} selected{% endif %}>{{ 'length.option' | t: metres: metres, cm: cm }}</option>
 {%- endfor -%}
