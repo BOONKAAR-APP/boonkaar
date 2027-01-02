@@ -200,20 +200,27 @@ test("wrong answers, a silent Shopify and strangers change nothing", async () =>
   assert.equal((await get("/shop/edit/BK-999")).headers.location, "/shop");
 });
 
-test("fabric is changed by its price for 10 cm and its metres", async () => {
+test("fabric is changed by its price for 1 metre and its metres", async () => {
   await pool.query("INSERT INTO products (code, name) VALUES ('BK-010', 'Maroon Fabric')");
   await pool.query("INSERT INTO variants (product_id, sku, size, shopify_inventory_item_id) VALUES (2, 'BK-010', '10 cm', 'c')");
   await pool.query("INSERT INTO stock_levels (variant_id) SELECT id FROM variants WHERE sku = 'BK-010'");
   await recordStock(pool, { source: "stock_in", sku: "BK-010", quantity: 125, reference: "opening" });
   store.state.prices.set("c", "25.00");
-  assert.match((await get("/shop/edit/BK-010")).body, /value="12\.5"/);
-  assert.match((await ask("BK-010", { price: "25", "stock BK-010": "lots" })).body, /as a number/);
-  const question = (await ask("BK-010", { price: "30", "stock BK-010": "11.28 m" })).body;
-  assert.match(question, /₹300 a metre/);
+  const form = (await get("/shop/edit/BK-010")).body;
+  assert.match(form, /value="12\.5"/);
+  assert.match(form, /name="metre_price" value="250"/);
+  // Changing only the metres leaves the price alone.
+  assert.equal(hidden((await ask("BK-010", { metre_price: "250", "stock BK-010": "12" })).body).metre_price, undefined);
+  // A page opened before the change still says 30 for 10 cm, which must not become 30 a metre.
+  await post("/shop/edit/BK-010", { once: crypto.randomUUID(), price: "30" });
+  assert.equal(store.state.prices.get("c"), "25.00");
+  assert.match((await ask("BK-010", { metre_price: "250", "stock BK-010": "lots" })).body, /as a number/);
+  const question = (await ask("BK-010", { metre_price: "299", "stock BK-010": "11.28 m" })).body;
+  assert.match(question, /₹250 → <b>₹299<\/b><small>1\.6 m will cost ₹478\.40/);
   assert.match(question, /12\.5 m → <b>11\.2 m/);
   await post("/shop/edit/BK-010", hidden(question));
-  assert.deepEqual([await count("BK-010"), store.state.prices.get("c"), store.state.prices.get("a")], [112, "30.00", "1500.00"]);
-  await post("/shop/edit/BK-010", hidden((await ask("BK-010", { price: "30", "stock BK-010": "0" })).body));
+  assert.deepEqual([await count("BK-010"), store.state.prices.get("c"), store.state.prices.get("a")], [112, "29.90", "1500.00"]);
+  await post("/shop/edit/BK-010", hidden((await ask("BK-010", { metre_price: "299", "stock BK-010": "0" })).body));
   assert.equal(await count("BK-010"), 0);
 });
 
@@ -226,13 +233,14 @@ test("prices are shown, and those that look like typing mistakes are pointed out
   assert.deepEqual(await warnings(), [[], [], []]);
   const home = (await get("/shop")).body;
   assert.match(home, /<p>₹1,500<\/p>/);
-  assert.match(home, /₹25 for 10 cm \(₹250 a metre\)/);
+  assert.match(home, /<p>₹250 a metre<\/p>/);
 
   store.state.prices.set("d", "250.00");
+  store.state.prices.set("c", "2.50");
   store.state.prices.set("b", "1400.00");
   await pool.query("UPDATE stock_levels SET available = 990 WHERE variant_id = (SELECT id FROM variants WHERE sku = 'BK-010')");
-  assert.deepEqual(await warnings(), [["sizes_cost_different"], ["long_roll", "colours_cost_different"], ["price_like_a_metre", "colours_cost_different"]]);
-  assert.match((await get("/shop")).body, /looks like the price of 1 metre/);
+  assert.deepEqual(await warnings(), [["sizes_cost_different"], ["price_very_low", "long_roll", "colours_cost_different"], ["price_very_high", "colours_cost_different"]]);
+  assert.match((await get("/shop")).body, /price of 1 metre looks very high/);
   store.state.prices.delete("a");
   assert.deepEqual((await warnings())[0], ["price_missing"]);
   store.state.pricesDown = true;

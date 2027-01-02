@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { after, before, beforeEach, test } from "node:test";
 import type pg from "pg";
 import sharp from "sharp";
@@ -118,7 +119,7 @@ test("a saree is one size with the plain code, and can stay hidden until later",
 });
 
 const fabric = {
-  category: "fabric", title: "Maroon Sambalpuri Cotton Fabric", price: "25", metres: "12.47", grams: "145",
+  category: "fabric", title: "Maroon Sambalpuri Cotton Fabric", metre_price: "255", metres: "12.47", grams: "145",
   included: "Fabric in one piece, cut to the length you choose", fabric: "Cotton, 44 inches wide",
 };
 
@@ -127,7 +128,7 @@ test("fabric is counted in 10 cm pieces, never more than the roll, and carries i
   assert.match((await get("/shop/new?category=fabric")).body, /name="metres"/);
   await send(id, fabric, [["main", photo]]);
   const preview = (await get(`/shop/new/${id}`)).body;
-  assert.match(preview, /₹25 for 10 cm, which is ₹250 a metre/);
+  assert.match(preview, /₹255 a metre<small>1\.6 m will cost ₹408</);
   assert.match(preview, /12\.4 m/);
   assert.match((await get(`/shop/new/${id}/edit`)).body, /name="metres" value="12.4"/);
   await post(`/shop/new/${id}/approve`, { version: versionOf(preview), show: "yes" });
@@ -137,8 +138,21 @@ test("fabric is counted in 10 cm pieces, never more than the roll, and carries i
   assert.deepEqual(saved.tags, ["Sambalpuri", "Sambalpuri Fabric"]);
   const [variant] = saved.variants;
   assert.deepEqual([variant.optionValues[0].name, variant.price, variant.inventoryItem],
-    ["10 cm", "25", { tracked: true, measurement: { weight: { value: 14.5, unit: "GRAMS" } } }]);
+    ["10 cm", "25.5", { tracked: true, measurement: { weight: { value: 14.5, unit: "GRAMS" } } }]);
   assert.match((await get("/shop")).body, /<b>12\.4 m<\/b><span>left/);
+});
+
+test("fabric typed in before prices were for 1 metre keeps its real price", async () => {
+  const id = randomUUID();
+  await send(id, { ...fabric, metre_price: "25" }, [["main", photo]]);
+  await send(randomUUID(), { ...kurti }, [["main", photo]]);
+  await pool.query(await readFile("migrations/010_metre_price.sql", "utf8"));
+  assert.deepEqual((await pool.query("SELECT price FROM new_products ORDER BY price")).rows.map((r) => r.price), [250, 1600]);
+  const body = (await get(`/shop/new/${id}`)).body;
+  assert.match(body, /₹250 a metre/);
+  await post(`/shop/new/${id}/approve`, { version: versionOf(body), show: "yes" });
+  await adding.idle();
+  assert.equal(([...store.state.products.values()][0] as any).variants[0].price, "25");
 });
 
 test("fabric needs a usable length, and may wait for its weight", async () => {
@@ -242,7 +256,7 @@ test("another colour is its own product, shown together with the first one", asy
 
   const form = (await get("/shop/new?same_as=BK-004")).body;
   assert.match(form, /name="title" value="Maroon Sambalpuri Cotton Fabric"/);
-  assert.match(form, /name="price" value="25"/);
+  assert.match(form, /name="metre_price" value="255"/);
   assert.match(form, /name="grams" value="145"/);
   assert.match(form, /name="metres" value=""/);
   assert.match(form, /name="first_colour"/);
