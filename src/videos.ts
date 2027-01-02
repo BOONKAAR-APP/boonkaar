@@ -4,8 +4,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Shopify } from "./shopify.js";
 
 /** Videos the website's design plays. They are kept in `videos/` and copied once into the store's Files. */
-export const VIDEOS = ["boonkaar-weaving-wide-one-line.mp4", "boonkaar-weaving-phone-one-line.mp4"] as const;
-const ALT = "Animation: how a Sambalpuri saree is tied, dyed and woven";
+export const VIDEOS = ["boonkaar-weaving-wide-sambalpuri.mp4", "boonkaar-weaving-phone-sambalpuri.mp4"] as const;
+const ALT = "Animation: how Sambalpuri cloth is tied, dyed and woven";
 
 /**
  * Adds a video that is missing from the store and waits until Shopify has prepared it.

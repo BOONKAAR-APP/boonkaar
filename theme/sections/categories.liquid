@@ -11,7 +11,7 @@
             {%- assign pattern = block.settings.pattern | append: '.svg' -%}
             <img src="{{ pattern | asset_url }}" alt="" width="400" height="500" loading="lazy">
           {%- endif -%}
-          {{ category.title | escape }}
+          {{ block.settings.label | default: category.title | escape }}
         </a>
       {%- endif -%}
     {%- endfor -%}
@@ -31,9 +31,13 @@
       "settings": [
         { "type": "collection", "id": "collection", "label": "Category" },
         { "type": "text", "id": "handle", "label": "Category address, used when no category is chosen above" },
+        { "type": "text", "id": "label", "label": "Short name", "info": "If empty, the category's own name." },
         {
           "type": "select", "id": "pattern", "label": "Pattern, shown until the category has a photo", "default": "saree",
           "options": [
+            { "value": "long-kurti", "label": "Long kurti" },
+            { "value": "short-kurti", "label": "Short kurti" },
+            { "value": "gher-kurti", "label": "Gher kurti" },
             { "value": "kurti", "label": "Flower" },
             { "value": "saree", "label": "Conch" },
             { "value": "dupatta", "label": "Wheel" },

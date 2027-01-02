@@ -1,6 +1,21 @@
 <section class="band">
   <h1>{{ collection.title | escape }}</h1>
   {%- if collection.description != blank -%}<div class="rte" style="margin-top: 12px">{{ collection.description }}</div>{%- endif -%}
+  {%- comment -%} Links between categories that belong together, shown only on those categories. {%- endcomment -%}
+  {%- assign together = false -%}
+  {%- for block in section.blocks -%}
+    {%- if block.settings.handle == collection.handle -%}{%- assign together = true -%}{%- endif -%}
+  {%- endfor -%}
+  {%- if together -%}
+    <nav class="kinds" aria-label="{{ 'general.categories' | t }}">
+      {%- for block in section.blocks -%}
+        {%- assign category = collections[block.settings.handle] -%}
+        {%- if category.id -%}
+          <a href="{{ category.url }}"{% if category.id == collection.id %} aria-current="page"{% endif %} {{ block.shopify_attributes }}>{{ block.settings.label | default: category.title | escape }}</a>
+        {%- endif -%}
+      {%- endfor -%}
+    </nav>
+  {%- endif -%}
   {%- if collection.all_products_count > 0 -%}
     {% render 'results-tools', results: collection, action: collection.url %}
   {%- endif -%}
@@ -20,5 +35,18 @@
 </section>
 
 {% schema %}
-{ "name": "Category", "settings": [] }
+{
+  "name": "Category",
+  "settings": [],
+  "blocks": [
+    {
+      "type": "category",
+      "name": "Related category",
+      "settings": [
+        { "type": "text", "id": "handle", "label": "Category address" },
+        { "type": "text", "id": "label", "label": "Short name" }
+      ]
+    }
+  ]
+}
 {% endschema %}

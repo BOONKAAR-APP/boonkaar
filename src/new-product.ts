@@ -32,11 +32,19 @@ interface Kind {
   sizes: string[];
   /** The website's categories fill themselves from these tags. */
   tags: string[];
+  /** No longer offered for new products, but kept for the ones already saved. */
+  old?: true;
 }
 
+const kurti = (label: string, example: string, ...type: string[]): Kind =>
+  ({ label, example, included: "Kurti, pants and dupatta", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", ...type, "Kurti"] });
+
 const KINDS: Record<string, Kind> = {
-  kurti: { label: "Sambalpuri kurti", example: "Green Sambalpuri Cotton Kurti Set", included: "Kurti, pants and dupatta", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", "Kurti"] },
-  saree: { label: "Sambalpuri saree", example: "Red Sambalpuri Cotton Saree", included: "Saree", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Saree"] },
+  long_kurti: kurti("Long kurti", "Green Sambalpuri Cotton Long Kurti", "Long Kurti"),
+  short_kurti: kurti("Short kurti", "Blue Sambalpuri Cotton Short Kurti", "Short Kurti"),
+  gher_kurti: kurti("Gher kurti", "Red Sambalpuri Cotton Gher Kurti", "Gher Kurti"),
+  kurti: { ...kurti("Sambalpuri kurti", "Green Sambalpuri Cotton Kurti Set"), old: true },
+  saree: { label: "Sambalpuri saree", example: "Red Sambalpuri Cotton Saree", included: "Saree", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Saree"], old: true },
   dupatta: { label: "Sambalpuri dupatta", example: "Yellow Sambalpuri Dupatta", included: "Dupatta", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Dupatta"] },
   fabric: { label: "Sambalpuri fabric, sold by length", example: "Maroon Sambalpuri Cotton Fabric", included: "Fabric in one piece, cut to the length you choose", sizes: [TEN_CM], tags: ["Sambalpuri", "Sambalpuri Fabric"] },
   jacket: { label: "Men’s jacket", example: "Navy Men’s Jacket", included: "Jacket", sizes: [...NUMBERS, ...LETTERS], tags: ["Men's Jacket"] },
@@ -118,7 +126,7 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
     if (Object.hasOwn(KINDS, category)) return html(reply, formPage(category, randomUUID()));
     return html(reply, page(`
       <h1>What are you adding?</h1>
-      ${Object.entries(KINDS).map(([key, kind]) => `<a class="yes" href="${NEW_PATH}?category=${key}">${kind.label}</a>`).join("")}
+      ${Object.entries(KINDS).filter(([, kind]) => !kind.old).map(([key, kind]) => `<a class="yes" href="${NEW_PATH}?category=${key}">${kind.label}</a>`).join("")}
       <a class="no" href="${SHOP_PATH}">Go back</a>`));
   });
 
@@ -259,7 +267,7 @@ function missing(product: NewProduct & { photos: number[] }): string[] {
 export function toListing(product: Omit<NewProduct, "code"> & { code: string; photos: number[] }): Listing {
   const { code, title } = product;
   const kind = KINDS[product.category]!;
-  const isSet = product.category === "kurti" && /,|\band\b|&/i.test(product.included);
+  const isSet = kind.tags.at(-1) === "Kurti" && /,|\band\b|&/i.test(product.included);
   const words = title.normalize("NFKD").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
   return {
     code,
@@ -267,7 +275,7 @@ export function toListing(product: Omit<NewProduct, "code"> & { code: string; ph
     handle: `${words || product.category}-${code.toLowerCase()}`,
     descriptionHtml: descriptionOf(product),
     productType: isSet ? "Kurti Set" : kind.tags.at(-1)!,
-    tags: isSet ? ["Sambalpuri", "Kurti Set"] : kind.tags,
+    tags: isSet ? [...kind.tags.slice(0, -1), "Kurti Set"] : kind.tags,
     price: product.price!,
     sizes: product.sizes,
     ...(product.metre_grams && { pieceGrams: product.metre_grams / 10 }),

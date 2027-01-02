@@ -3,13 +3,20 @@
   {%- paginate collections by 24 -%}
     <div class="tiles">
       {%- for category in collections -%}
+        {%- if category.all_products_count == 0 -%}{%- continue -%}{%- endif -%}
         <a href="{{ category.url }}">
           {%- if category.image -%}
             {{ category.image | image_url: width: 900 | image_tag: loading: 'lazy', alt: '', widths: '250, 400, 600, 900', sizes: '(max-width: 600px) 50vw, 300px' }}
           {%- else -%}
             {%- liquid
               assign pattern = 'saree'
-              if category.handle contains 'kurti'
+              if category.handle contains 'long-kurti'
+                assign pattern = 'long-kurti'
+              elsif category.handle contains 'short-kurti'
+                assign pattern = 'short-kurti'
+              elsif category.handle contains 'gher-kurti'
+                assign pattern = 'gher-kurti'
+              elsif category.handle contains 'kurti'
                 assign pattern = 'kurti'
               elsif category.handle contains 'dupatta'
                 assign pattern = 'dupatta'

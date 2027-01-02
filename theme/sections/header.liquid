@@ -20,7 +20,7 @@
     {%- for block in section.blocks -%}
       {%- assign category = block.settings.collection | default: collections[block.settings.handle] -%}
       {%- if category.id -%}
-        <a href="{{ category.url }}"{% if category.id == collection.id %} aria-current="page"{% endif %} {{ block.shopify_attributes }}>{{ block.settings.label | default: category.title | escape }}</a>
+        <a href="{{ category.url }}"{% if category.id == collection.id or collection.handle contains 'kurtis' and category.handle == 'sambalpuri-kurtis' %} aria-current="page"{% endif %} {{ block.shopify_attributes }}>{{ block.settings.label | default: category.title | escape }}</a>
       {%- endif -%}
     {%- endfor -%}
   </nav>

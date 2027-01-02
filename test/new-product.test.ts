@@ -41,7 +41,7 @@ const post = (url: string, fields: Record<string, string> = {}, as = cookie) => 
 });
 const get = (url: string, as = cookie) => app.inject({ url, headers: { cookie: as } });
 const kurti = {
-  category: "kurti", title: "Green <Sambalpuri> Kurti Set", price: "1600", included: "Kurti, pants and dupatta",
+  category: "gher_kurti", title: "Green <Sambalpuri> Kurti Set", price: "1600", included: "Kurti, pants and dupatta",
   fabric: "Cotton", colour: "Green", details: "Soft & light.\nWash by hand.", "pieces 40": "3", "pieces 42": "", "pieces XL": "1",
 };
 async function send(id: string, fields: Record<string, string>, photos: [string, Buffer][] = [], as = cookie) {
@@ -60,7 +60,7 @@ const stock = async () => (await pool.query("SELECT sku, available FROM variants
 
 test("a product reaches the website only after the owner says yes to its preview", async () => {
   const id = randomUUID();
-  assert.match((await get("/shop/new?category=kurti")).body, /name="pieces 40"/);
+  assert.match((await get("/shop/new?category=gher_kurti")).body, /name="pieces 40"/);
   await send(id, kurti, [["main", photo], ["more", photo], ["more", photo]]);
   const preview = (await get(`/shop/new/${id}`)).body;
   assert.match(preview, /Green &lt;Sambalpuri&gt; Kurti Set/);
@@ -81,7 +81,7 @@ test("a product reaches the website only after the owner says yes to its preview
   const [[handle, saved]] = [...store.state.products] as [[string, any]];
   assert.equal(handle, "green-sambalpuri-kurti-set-bk-004");
   assert.equal(saved.status, "ACTIVE");
-  assert.deepEqual(saved.tags, ["Sambalpuri", "Kurti Set"]);
+  assert.deepEqual(saved.tags, ["Sambalpuri", "Gher Kurti", "Kurti Set"]);
   assert.equal(saved.files.length, 3);
   assert.equal(saved.descriptionHtml, "<p>Soft &amp; light.</p><p>Wash by hand.</p><ul><li><strong>You get:</strong> Kurti, pants and dupatta</li><li><strong>Fabric:</strong> Cotton</li><li><strong>Colour:</strong> Green</li></ul>");
   assert.match((await get(`/shop/new/${id}`)).body, /It’s on your website/);

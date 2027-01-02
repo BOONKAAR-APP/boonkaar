@@ -12,13 +12,6 @@
             "label": "Kurtis"
           }
         },
-        "sarees": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-sarees",
-            "label": "Sarees"
-          }
-        },
         "dupattas": {
           "type": "category",
           "settings": {
@@ -43,7 +36,6 @@
       },
       "block_order": [
         "kurtis",
-        "sarees",
         "dupattas",
         "fabrics",
         "jackets"
