@@ -13,28 +13,12 @@
     "categories": {
       "type": "categories",
       "blocks": {
-        "long": {
+        "kurtis": {
           "type": "category",
           "settings": {
-            "handle": "sambalpuri-long-kurtis",
-            "label": "Long Kurtis",
-            "pattern": "long-kurti"
-          }
-        },
-        "short": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-short-kurtis",
-            "label": "Short Kurtis",
-            "pattern": "short-kurti"
-          }
-        },
-        "gher": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-gher-kurtis",
-            "label": "Gher Kurtis",
-            "pattern": "gher-kurti"
+            "handle": "sambalpuri-kurtis",
+            "label": "Kurtis",
+            "pattern": "kurti"
           }
         },
         "dupattas": {
@@ -63,9 +47,7 @@
         }
       },
       "block_order": [
-        "long",
-        "short",
-        "gher",
+        "kurtis",
         "dupattas",
         "fabrics",
         "jackets"

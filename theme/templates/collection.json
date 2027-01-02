@@ -2,43 +2,7 @@
   "sections": {
     "main-collection": {
       "type": "main-collection",
-      "settings": {},
-      "blocks": {
-        "all": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-kurtis",
-            "label": "All"
-          }
-        },
-        "long": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-long-kurtis",
-            "label": "Long"
-          }
-        },
-        "short": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-short-kurtis",
-            "label": "Short"
-          }
-        },
-        "gher": {
-          "type": "category",
-          "settings": {
-            "handle": "sambalpuri-gher-kurtis",
-            "label": "Gher"
-          }
-        }
-      },
-      "block_order": [
-        "all",
-        "long",
-        "short",
-        "gher"
-      ]
+      "settings": {}
     }
   },
   "order": [

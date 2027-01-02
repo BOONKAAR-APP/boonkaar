@@ -10,13 +10,7 @@
           {%- else -%}
             {%- liquid
               assign pattern = 'saree'
-              if category.handle contains 'long-kurti'
-                assign pattern = 'long-kurti'
-              elsif category.handle contains 'short-kurti'
-                assign pattern = 'short-kurti'
-              elsif category.handle contains 'gher-kurti'
-                assign pattern = 'gher-kurti'
-              elsif category.handle contains 'kurti'
+              if category.handle contains 'kurti'
                 assign pattern = 'kurti'
               elsif category.handle contains 'dupatta'
                 assign pattern = 'dupatta'

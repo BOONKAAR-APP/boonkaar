@@ -44,17 +44,6 @@ CONCH = """.......#.......
 .....##........""".splitlines()
 checks = lambda x, y: (x // 4 + y // 4) % 2 == 0
 
-def kurti(length, waist, hem, seam=False):
-    """A kurti seen from the front: sleeves, neck, and a body that widens to the hem."""
-    def inside(x, y):
-        dx, y = abs(x - 12), y - (30 - length) // 2
-        if not 0 <= y < length: return False
-        if dx <= 2.6 - y * .9: return False                                   # neck
-        if y < 10 and dx <= 5.2 + y * .75 and dx > 4.5 + (y - 4) * .75: return dx <= 11 and y < 9 or dx <= 5
-        side = 5 if y < 10 else waist + (hem - waist) * (y - 10) / max(1, length - 11)
-        return dx <= side and not (y == length - 3 or seam and y == 11)                # the border line, and the seam of a gher, stay pale
-    return grid(25, 30, inside)
-
 FLOWER, WHEEL = grid(19, 19, flower), grid(19, 19, wheel)
 SHELL = [[c == "#" for c in row] for row in CONCH]
 CHECKS = grid(20, 20, checks)
@@ -95,6 +84,3 @@ tile("kurti.svg", FLOWER, PALE, MAROON, 11)
 tile("saree.svg", SHELL, PALE, MAROON, 12)
 tile("dupatta.svg", WHEEL, PALE, MAROON, 13)
 tile("jacket.svg", CHECKS, PALE, MAROON, 14)
-tile("long-kurti.svg", kurti(30, 4.6, 6.6), PALE, MAROON, 15)
-tile("short-kurti.svg", kurti(18, 4.8, 5.6), PALE, MAROON, 16)
-tile("gher-kurti.svg", kurti(28, 4.2, 12, True), PALE, MAROON, 17)

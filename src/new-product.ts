@@ -36,14 +36,8 @@ interface Kind {
   old?: true;
 }
 
-const kurti = (label: string, example: string, ...type: string[]): Kind =>
-  ({ label, example, included: "1 kurti", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", ...type, "Kurti"] });
-
 const KINDS: Record<string, Kind> = {
-  long_kurti: kurti("Long kurti", "Green Sambalpuri Cotton Long Kurti", "Long Kurti"),
-  short_kurti: kurti("Short kurti", "Blue Sambalpuri Cotton Short Kurti", "Short Kurti"),
-  gher_kurti: kurti("Gher kurti", "Red Sambalpuri Cotton Gher Kurti", "Gher Kurti"),
-  kurti: { ...kurti("Sambalpuri kurti", "Green Sambalpuri Cotton Kurti Set"), included: "Kurti, pants and dupatta", old: true },
+  kurti: { label: "Sambalpuri kurti", example: "Green Sambalpuri Cotton Long Kurti", included: "1 kurti", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", "Kurti"] },
   saree: { label: "Sambalpuri saree", example: "Red Sambalpuri Cotton Saree", included: "Saree", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Saree"], old: true },
   dupatta: { label: "Sambalpuri dupatta", example: "Yellow Sambalpuri Dupatta", included: "Dupatta", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Dupatta"] },
   fabric: { label: "Sambalpuri fabric, sold by length", example: "Maroon Sambalpuri Cotton Fabric", included: "Fabric in one piece, cut to the length you choose", sizes: [TEN_CM], tags: ["Sambalpuri", "Sambalpuri Fabric"] },
@@ -267,7 +261,7 @@ function missing(product: NewProduct & { photos: number[] }): string[] {
 export function toListing(product: Omit<NewProduct, "code"> & { code: string; photos: number[] }): Listing {
   const { code, title } = product;
   const kind = KINDS[product.category]!;
-  const isSet = kind.tags.at(-1) === "Kurti" && /,|\band\b|&/i.test(product.included);
+  const isSet = product.category === "kurti" && /,|\band\b|&/i.test(product.included);
   const words = title.normalize("NFKD").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
   return {
     code,
@@ -275,7 +269,7 @@ export function toListing(product: Omit<NewProduct, "code"> & { code: string; ph
     handle: `${words || product.category}-${code.toLowerCase()}`,
     descriptionHtml: descriptionOf(product),
     productType: isSet ? "Kurti Set" : kind.tags.at(-1)!,
-    tags: isSet ? [...kind.tags.slice(0, -1), "Kurti Set"] : kind.tags,
+    tags: isSet ? ["Sambalpuri", "Kurti Set"] : kind.tags,
     price: product.price!,
     sizes: product.sizes,
     ...(product.metre_grams && { pieceGrams: product.metre_grams / 10 }),

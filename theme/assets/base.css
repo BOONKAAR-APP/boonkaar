@@ -90,7 +90,6 @@ fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px;color:va
 .steps button:disabled{color:#b59f95;cursor:not-allowed}
 .rte{max-width:68ch;overflow-wrap:break-word}.rte>*+*{margin-top:1em}.rte ul{padding-left:1.2em}.rte h2{font-size:26px}.rte p+h2{margin-top:1.5em}
 
-.kinds{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.kinds a{min-height:44px;display:inline-flex;align-items:center;padding:0 17px;border:1px solid var(--edge);color:var(--ink);text-decoration:none}.kinds a:hover{border-color:var(--red);color:var(--red)}.kinds [aria-current]{background:var(--red);border-color:var(--red);color:#fff!important}
 .tools{display:flex;flex-wrap:wrap;gap:16px;align-items:start;margin-top:24px}
 .tools details{border:1px solid var(--edge);background:#fff;flex:0 1 auto}.tools summary{min-height:46px;padding:10px 16px;cursor:pointer}
 .tools .panel{padding:8px 16px 16px;display:flex;flex-wrap:wrap;gap:24px 40px}

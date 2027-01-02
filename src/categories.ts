@@ -11,9 +11,6 @@ export interface Category {
 /** The owner's categories. The website theme links to these handles. */
 export const CATEGORIES: readonly Category[] = [
   { handle: "sambalpuri-kurtis", title: "Sambalpuri Kurtis", tags: ["Kurti", "Kurti Set"] },
-  { handle: "sambalpuri-long-kurtis", title: "Sambalpuri Long Kurtis", tags: ["Long Kurti"] },
-  { handle: "sambalpuri-short-kurtis", title: "Sambalpuri Short Kurtis", tags: ["Short Kurti"] },
-  { handle: "sambalpuri-gher-kurtis", title: "Sambalpuri Gher Kurtis", tags: ["Gher Kurti"] },
   { handle: "sambalpuri-dupattas", title: "Sambalpuri Dupattas", tags: ["Sambalpuri Dupatta"] },
   { handle: "sambalpuri-fabrics", title: "Sambalpuri Fabrics", tags: ["Sambalpuri Fabric"] },
   { handle: "mens-jackets", title: "Men’s Jackets", tags: ["Men's Jacket"] },
