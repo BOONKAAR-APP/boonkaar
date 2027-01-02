@@ -17,28 +17,27 @@
     <video muted loop playsinline preload="none" aria-label="{{ section.settings.label | escape }}"
       data-wide="{{ wide_url | strip | escape }}" data-wide-poster="{{ wide_poster }}"
       data-phone="{{ phone_url | strip | escape }}" data-phone-poster="{{ phone_poster }}"></video>
-    <button type="button" data-play="{{ 'general.play' | t }}" data-pause="{{ 'general.pause' | t }}">{{ 'general.play' | t }}</button>
   </section>
   <script>
     {
       const film = document.currentScript.previousElementSibling;
-      const video = film.querySelector('video'), button = film.querySelector('button');
+      const video = film.querySelector('video');
       const small = matchMedia('(max-width: 760px)');
-      let stopped = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false;
+      let seen = false;
+      // Plays whenever it is on the screen. A phone that saves battery may refuse, and then the still picture stays.
+      const play = () => { if (seen && !document.hidden) video.play().catch(() => {}); };
       const pick = () => {
         const kind = small.matches ? 'phone' : 'wide';
         video.poster = video.dataset[kind + 'Poster'];
         video.src = video.dataset[kind];
-        update();
+        play();
       };
-      const update = () => { if (seen && !stopped) video.play().catch(() => {}); else video.pause(); };
-      const name = () => { button.textContent = video.paused ? button.dataset.play : button.dataset.pause; };
-      video.addEventListener('play', name);
-      video.addEventListener('pause', name);
-      button.addEventListener('click', () => { stopped = !video.paused; update(); });
       small.addEventListener('change', pick);
       pick();
-      new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; update(); }, { threshold: 0.25 }).observe(film);
+      new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) play(); else video.pause(); }).observe(film);
+      // A refused or interrupted video starts again on the next touch, or when the visitor comes back.
+      for (const event of ['touchend', 'click', 'keydown', 'pageshow']) addEventListener(event, play, { passive: true });
+      document.addEventListener('visibilitychange', play);
     }
   </script>
 {%- endif -%}
