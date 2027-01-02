@@ -52,9 +52,9 @@ export function fakeShopify() {
       assert.equal(v.productId, "product");
       for (const x of v.variants) {
         assert.deepEqual(Object.keys(x), ["id", "price"]);
-        state.prices.set(x.id.slice("variant-of-".length), `${x.price}.00`);
+        state.prices.set(x.id.slice("variant-of-".length), Number(x.price).toFixed(2));
       }
-      return json({ result: { userErrors: [], productVariants: v.variants.map((x: any) => ({ price: `${x.price}.00` })) } });
+      return json({ result: { userErrors: [], productVariants: v.variants.map((x: any) => ({ price: Number(x.price).toFixed(2) })) } });
     }
     if (query.startsWith("mutation SaveColours")) {
       assert.ok(v.metafields.length <= 25);
@@ -86,7 +86,7 @@ export function fakeShopify() {
       id: v.identifier.handle, channels: { nodes: state.channels.map((name) => ({ publication: { name } })) },
       status: p.status, media: { nodes: p.files.map(() => ({ status: photo })) },
       variants: { nodes: p.variants.map((x: any) => ({
-        sku: x.sku, price: `${x.price}.00`, inventoryQuantity: x.inventoryQuantities[0].quantity, inventoryItem: x.inventoryItem,
+        sku: x.sku, price: Number(x.price).toFixed(2), inventoryQuantity: x.inventoryQuantities[0].quantity, inventoryItem: x.inventoryItem,
       })) },
     } : null });
   }) as unknown as typeof fetch);

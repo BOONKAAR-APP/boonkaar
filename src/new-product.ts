@@ -5,7 +5,7 @@ import type pg from "pg";
 import sharp from "sharp";
 import { coloursOf, joinColours } from "./colours.js";
 import { inTransaction } from "./db.js";
-import { isByLength, metres, readLength, TEN_CM } from "./length.js";
+import { isByLength, lengthExample, metres, pieceFromMetre, readLength, rupees, TEN_CM } from "./length.js";
 import { FREE_SIZE, type Listing, type ListingEntry, syncListing } from "./listings.js";
 import { esc, html, messagePage, page, SHOP_PATH } from "./shop-html.js";
 import type { Shopify } from "./shopify.js";
@@ -54,7 +54,7 @@ interface NewProduct {
   fabric: string;
   colour: string;
   details: string;
-  /** For one piece, which is 10 cm of fabric. */
+  /** In whole rupees, for one piece or for 1 metre of fabric. */
   price: number | null;
   /** Fabric only. */
   metre_grams: number | null;
@@ -184,7 +184,7 @@ export function registerNewProductPages(scope: FastifyInstance, pool: pg.Pool, {
            fabric = $5, colour = $6, details = $7, price = $8, sizes = $9, metre_grams = $10, same_as = $11
          WHERE new_products.state = 'draft'`,
         [id, category, text("title", 120).replace(/\s+/g, " "), text("included", 200), text("fabric", 100), text("colour", 100),
-          text("details", 2_000), whole(fields.price, 500_000) ?? null, JSON.stringify(sizes),
+          text("details", 2_000), whole(category === "fabric" ? fields.metre_price : fields.price, 500_000) ?? null, JSON.stringify(sizes),
           category === "fabric" ? whole(fields.grams, 5_000) ?? null : null, sameAs || null]);
       if (!saved.rowCount) return;
       // The first product may have been added before colours were asked for.
@@ -250,7 +250,7 @@ function missing(product: NewProduct & { photos: number[] }): string[] {
   const fabric = product.category === "fabric";
   return [
     !product.title && "the name",
-    !product.price && (fabric ? "the price of 10 cm in whole rupees" : "the price in whole rupees"),
+    !product.price && (fabric ? "the price of 1 metre in whole rupees" : "the price in whole rupees"),
     !product.sizes.length && (fabric ? "the length you have, from 0.1 to 99.9 metres" : "the number of pieces"),
     product.same_as && !product.colour && "the colour",
     !product.photos.includes(1) && "the main photo",
@@ -270,7 +270,7 @@ export function toListing(product: Omit<NewProduct, "code"> & { code: string; ph
     descriptionHtml: descriptionOf(product),
     productType: isSet ? "Kurti Set" : kind.tags.at(-1)!,
     tags: isSet ? ["Sambalpuri", "Kurti Set"] : kind.tags,
-    price: product.price!,
+    price: product.category === "fabric" ? pieceFromMetre(product.price!) : product.price!,
     sizes: product.sizes,
     ...(product.metre_grams && { pieceGrams: product.metre_grams / 10 }),
     photos: product.photos.map((position, i) => ({ file: `${code.toLowerCase()}-${position}.jpg`, alt: i ? `${title}, photo ${i + 1}` : title })),
@@ -378,7 +378,7 @@ function formPage(category: string, id: string, saved?: NewProduct & { photos: n
       <label>More photos<span class="hint"><br>${saved && saved.photos.length > 1 ? "Leave empty to keep these photos. New ones replace them all." : `Up to ${MAX_PHOTOS - 1}. You can leave this empty.`}</span>
         <input type="file" name="more" accept="image/jpeg,image/png,image/webp" multiple></label>
       ${field("title", "Name", start?.title ?? "", first ? "Change the colour in the name, if it has one." : `For example: ${kind.example}`, 'required maxlength="120"')}
-      ${field("price", fabric ? "Price of 10 cm, in rupees" : "Price in rupees", start?.price ? String(start.price) : "", fabric ? "For example, 25 for 10 cm means ₹250 a metre." : "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
+      ${field(fabric ? "metre_price" : "price", fabric ? "Price of 1 metre, in rupees" : "Price in rupees", start?.price ? String(start.price) : "", fabric ? "For example 250. The website works out the price of every length from this." : "", 'required type="number" inputmode="numeric" min="1" max="500000" step="1"')}
       ${numbers.length ? `<h2 class="top">Pieces in each size</h2><p class="hint">Leave a size empty if you don’t have it. Count only the pieces kept for online sale.</p>
         <div class="pieces">${numbers.map(pieces).join("")}</div>
         <details${saved?.sizes.some((s) => LETTERS.includes(s.size)) ? " open" : ""}><summary>Sizes S, M, L, XL, XXL</summary><div class="pieces">${letters.map(pieces).join("")}</div></details>`
@@ -415,7 +415,7 @@ async function previewPage(pool: pg.Pool, product: NewProduct & { photos: number
     ${handmade ? '<p class="alert">You wrote that this is handmade or handloom. Use these words only if you can prove it with a supplier’s bill or a Handloom Mark.</p>' : ""}
     <div class="shots">${product.photos.map((p) => `<img src="${at}/photo/${p}?v=${product.version}" alt="Photo ${p}">`).join("")}</div>
     <h2 class="top">${esc(product.title)}</h2>
-    <p class="big">${product.price ? `₹${product.price.toLocaleString("en-IN")}${fabric ? ` for 10 cm, which is ₹${(product.price * 10).toLocaleString("en-IN")} a metre` : ""}` : ""}</p>
+    <p class="big">${product.price ? `${rupees(product.price)}${fabric ? ` a metre<small>${lengthExample(product.price)}</small>` : ""}` : ""}</p>
     <div class="words">${descriptionOf(product)}</div>
     ${together.length ? `<p class="done">Shown together with: ${together.map((c) => esc(c.colour || c.name)).join(", ")}</p>` : ""}
     <dl><dt>Category</dt><dd>${KINDS[product.category]!.label}</dd>
