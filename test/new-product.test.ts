@@ -61,6 +61,10 @@ const stock = async () => (await pool.query("SELECT sku, available FROM variants
 test("a product reaches the website only after the owner says yes to its preview", async () => {
   const id = randomUUID();
   assert.match((await get("/shop/new?category=gher_kurti")).body, /name="pieces 40"/);
+  assert.match((await get("/shop/new?category=long_kurti")).body, /value="1 kurti"/);
+  const choices = (await get("/shop/new")).body;
+  for (const kind of ["Long", "Short", "Gher"]) assert.ok(choices.includes(`${kind} kurti`));
+  assert.doesNotMatch(choices, /saree/i);
   await send(id, kurti, [["main", photo], ["more", photo], ["more", photo]]);
   const preview = (await get(`/shop/new/${id}`)).body;
   assert.match(preview, /Green &lt;Sambalpuri&gt; Kurti Set/);

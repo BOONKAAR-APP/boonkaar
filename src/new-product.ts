@@ -37,13 +37,13 @@ interface Kind {
 }
 
 const kurti = (label: string, example: string, ...type: string[]): Kind =>
-  ({ label, example, included: "Kurti, pants and dupatta", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", ...type, "Kurti"] });
+  ({ label, example, included: "1 kurti", sizes: [...NUMBERS, ...LETTERS], tags: ["Sambalpuri", ...type, "Kurti"] });
 
 const KINDS: Record<string, Kind> = {
   long_kurti: kurti("Long kurti", "Green Sambalpuri Cotton Long Kurti", "Long Kurti"),
   short_kurti: kurti("Short kurti", "Blue Sambalpuri Cotton Short Kurti", "Short Kurti"),
   gher_kurti: kurti("Gher kurti", "Red Sambalpuri Cotton Gher Kurti", "Gher Kurti"),
-  kurti: { ...kurti("Sambalpuri kurti", "Green Sambalpuri Cotton Kurti Set"), old: true },
+  kurti: { ...kurti("Sambalpuri kurti", "Green Sambalpuri Cotton Kurti Set"), included: "Kurti, pants and dupatta", old: true },
   saree: { label: "Sambalpuri saree", example: "Red Sambalpuri Cotton Saree", included: "Saree", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Saree"], old: true },
   dupatta: { label: "Sambalpuri dupatta", example: "Yellow Sambalpuri Dupatta", included: "Dupatta", sizes: [FREE_SIZE], tags: ["Sambalpuri", "Sambalpuri Dupatta"] },
   fabric: { label: "Sambalpuri fabric, sold by length", example: "Maroon Sambalpuri Cotton Fabric", included: "Fabric in one piece, cut to the length you choose", sizes: [TEN_CM], tags: ["Sambalpuri", "Sambalpuri Fabric"] },
