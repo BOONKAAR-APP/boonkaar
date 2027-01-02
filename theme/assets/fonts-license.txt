@@ -96,6 +96,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>,
 with Reserved Font Name "Tenor", "Tenor Sans".
+The file boonkaar-sans-latin.woff2 is a changed version of this font, with a plain 7.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
